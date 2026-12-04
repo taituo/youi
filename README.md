@@ -12,7 +12,7 @@ Concepting chats and UIs as one thing.
 
 A chat app with a sidebar like ChatGPT, Claude or Grok, where some of the threads are real UIs. Chat and portal merge into one **UI bot**: you ask, and the answer is a page.
 
-- **Any website can be a thread.** The demo has three typical kinds of site: a SaaS portal (Halla), an official city services site (Kaarna) and a web shop (Norrvik). Each keeps its own look.
+- **Any website can be a thread.** The demo has eight kinds of site, each in its own style: a SaaS portal (Halla), city services (Kaarna), a web shop (Norrvik), an OpenStreetMap-style map (Kartta), a pizzeria (Luna), a big landing page (Aero), an official tax tool (Tax Office) and a housing co-op (Birch Row).
 - **More than one assistant.** Your own agent sees every thread. Each site also has its own helper that only knows that site. Both show in the bubble as avatars, and you choose which one you're talking to.
 - **A helper opens each page.** Like the old Office paperclip, but quieter: one short tip with at most one action. It shrinks to its avatar when you close it.
 - **Agent notes on pages.** Your agent pins small numbered notes where they matter, such as "card failed 3 times" on an invoice. You can turn them off.
