@@ -11,7 +11,8 @@ A chat app with a sidebar like ChatGPT, Claude or Grok, where some of the thread
 - **Any website can be a thread.** An existing portal opens inside the app and keeps its own look. Its navigation moves into the sidebar.
 - **One agent, always present.** It lives in a small floating bubble, sees every thread and tracks what you click. Only the last three lines show, and older lines fade out.
 - **Navigation joins.** Moving around a site stays in one thread, so the app doesn't turn into another browser full of tabs. A page where you have typed something doesn't join: it's kept as its own thread.
-- **Chats open sub UIs.** A page the agent makes looks like the rest of the site, but the agent knows what is on it, so clicks there go to the agent.
+- **A chat can turn into a UI.** "Open as UI →" turns the chat into a UI view in the same thread, and the chat stays as a small strip on top. A page the agent makes looks like the rest of the site, but the agent knows what is on it, so clicks there go to the agent.
+- **Close and look back.** Any thread except the site can be closed. Closed threads go to History, where you can reopen them. The agent bubble also keeps its full log under History.
 - **Reminders come from chats, not clocks.** A reminder opens the right page with what the agent already knew filled in, and you finish it.
 - **Small tools.** Send a screenshot to the agent, double-click anything to ask about it, or fold the menu into a pill.
 

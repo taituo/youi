@@ -61,6 +61,7 @@ const CHATS = {
     { who: 'You', text: 'Why are payment webhooks failing?' },
     { who: 'Agent', text: 'Retries stop after three attempts. I listed the failed events under this chat.', go: 'failed' }] }
 };
+const CHAT_UI = { churn: 'churnlist', webhooks: 'failed' };
 const EMPTY = () => ({ company: '', email: '', plan: 'Team' });
 // Reminders are spun from a chat. Each opens a site page that the agent has already partly filled.
 const REM_FROM = {
@@ -78,6 +79,7 @@ const S = {
   filt: { invoices: 'Overdue', churnlist: '30+ days', failed: 'Gave up' },
   log: [{ k: 'act', t: 'went to Invoices · joined' }, { k: 'act', t: 'went to Overview · joined' }, { k: 'agent', t: 'New customer still had your text, so it stayed as its own thread.' }],
   rems: [mkRem('webhooks', 'r1'), mkRem('churn', 'r2')],
+  chatMode: {}, closed: [], histOpen: false, logOpen: false,
   open: true, navOpen: true, draft: '', point: null, hereDraft: '', shot: null,
   fx: {} // one-shot animations for the next render
 };
@@ -86,21 +88,22 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 let H = {}, hn = 0;
 const on = (fn) => { const id = 'h' + (hn++); H[id] = fn; return id; };
 const set = (patch) => { Object.assign(S, patch); render(); };
-const push = (entries, patch) => set(Object.assign({ log: S.log.concat(entries).slice(-12) }, patch || {}));
+const push = (entries, patch) => set(Object.assign({ log: S.log.concat(entries).slice(-50) }, patch || {}));
 const written = (f) => !!((f.company || '').trim() || (f.email || '').trim());
 
 function kindOf() {
   if (S.sel === 'site') return 'site';
   if (S.kept.find((k) => k.id === S.sel)) return 'kept';
   if (S.rems.find((r) => r.id === S.sel)) return 'rem';
-  return CHATS[S.sel] ? 'chat' : 'sub';
+  return S.chatMode[S.sel] === 'ui' ? 'sub' : 'chat';
 }
+function subId() { return CHAT_UI[S.sel]; }
 function keptSel() { return S.kept.find((k) => k.id === S.sel); }
 function remSel() { return S.rems.find((r) => r.id === S.sel); }
 function pageOf(kind) { return kind === 'site' ? S.site.page : kind === 'kept' ? keptSel().page : kind === 'rem' ? 'message' : null; }
 function curName() {
   const k = kindOf();
-  return k === 'site' ? P[S.site.page] : k === 'kept' ? P[keptSel().page] + ' (kept)' : k === 'rem' ? remSel().t : k === 'chat' ? CHATS[S.sel].name : SUBS[S.sel].name;
+  return k === 'site' ? P[S.site.page] : k === 'kept' ? P[keptSel().page] + ' (kept)' : k === 'rem' ? remSel().t : k === 'chat' ? CHATS[S.sel].name : SUBS[subId()].name;
 }
 function nameOf(id) {
   if (id === 'site') return 'halla.example';
@@ -135,7 +138,9 @@ function navSite(pg, extra, pre, more) {
   push(entries, patch);
 }
 const goTo = (id) => () => { if (id !== S.sel) push([{ k: 'act', t: 'opened ' + nameOf(id) }], { sel: id, point: null }); };
-const follow = (target) => target.indexOf('site:') === 0 ? () => navSite(target.slice(5)) : goTo(target);
+// A chat converts into a UI session in the same thread; the chat stays clipped above it.
+const follow = (target) => target.indexOf('site:') === 0 ? () => navSite(target.slice(5)) :
+  () => push([{ k: 'act', t: 'opened ' + SUBS[target].name + ' as UI' }], { chatMode: Object.assign({}, S.chatMode, { [S.sel]: 'ui' }) });
 
 function send() {
   const text = S.draft.trim() || (S.shot ? 'what’s wrong here?' : '');
@@ -148,11 +153,14 @@ function send() {
     const kind = kindOf();
     const title = text.replace(/remind me (to )?/i, '').trim().slice(0, 30) || 'Follow up';
     const cap = title.charAt(0).toUpperCase() + title.slice(1);
-    const from = kind === 'chat' ? CHATS[S.sel].name : kind === 'sub' ? CHATS[SUBS[S.sel].parent].name : curName();
+    const from = kind === 'chat' || kind === 'sub' ? CHATS[S.sel].name : curName();
     const rem = { id: 'r' + Date.now(), t: cap, from: from, page: 'message', fields: { to: '', ref: '', body: cap + ': ' } };
     push([{ k: 'you', t: text }, { k: 'agent', t: 'Made a reminder. It opens a message page, partly filled.' }], Object.assign(clear, { rems: S.rems.concat([rem]) }));
-  } else if (threadHit && threadHit !== S.sel) {
-    push([{ k: 'you', t: text }, { k: 'agent', t: 'Opened ' + nameOf(threadHit) + '.' }], Object.assign(clear, { sel: threadHit, point: null }));
+  } else if (threadHit) {
+    const parent = SUBS[threadHit] ? SUBS[threadHit].parent : threadHit;
+    const mode = SUBS[threadHit] ? 'ui' : 'chat';
+    push([{ k: 'you', t: text }, { k: 'agent', t: 'Opened ' + nameOf(threadHit) + '.' }], Object.assign(clear, { sel: parent, point: null,
+      closed: S.closed.filter((x) => x !== parent), chatMode: Object.assign({}, S.chatMode, { [parent]: mode }) }));
   } else if (pageHit) {
     navSite(pageHit, null, [{ k: 'you', t: text }], clear);
   } else {
@@ -189,39 +197,55 @@ function submit() {
 }
 
 // ---------- views ----------
-const BASE = 'width:100%;min-height:40px;text-align:left;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;';
+const BASE = 'min-height:40px;display:flex;align-items:center;font-size:15px;';
 const INVERT = 'background:#000;color:#fff;font-weight:500;';
-function threadBtn(id, label, meta, look) {
+const shown = (id) => !S.closed.includes(id);
+function closeThread(id) {
+  const patch = { closed: S.closed.concat([id]) };
+  if (S.sel === id) patch.sel = 'site';
+  push([{ k: 'act', t: 'closed ' + nameOf(id) }], patch);
+}
+function reopen(id) { push([{ k: 'act', t: 'reopened ' + nameOf(id) }], { closed: S.closed.filter((x) => x !== id), sel: id, point: null }); }
+function threadBtn(id, label, meta, look, closable = true) {
   const ring = id === S.sel ? 'outline:2px solid #000;outline-offset:3px;' : '';
-  return `<button data-click="${on(goTo(id))}" style="${BASE + look + ring}">${esc(label)}<span style="font-size:11px;font-style:normal;font-weight:400">${esc(meta)}</span></button>`;
+  const x = closable ? `<button data-click="${on(() => closeThread(id))}" aria-label="Close ${esc(label)}" style="width:32px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px;opacity:.55">×</button>` : '';
+  return `<div style="${BASE + look + ring}"><button data-click="${on(goTo(id))}" style="flex:1;min-width:0;min-height:40px;padding:0 ${closable ? 4 : 12}px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-weight:inherit"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(label)}</span><span style="font-size:11px;font-weight:400;flex:none">${esc(meta)}</span></button>${x}</div>`;
 }
 const head = (l) => `<div class="tag" style="padding:22px 12px 8px">${l}</div>`;
 const MARK = (c, s = 26) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="none" stroke="${c}" stroke-width="1.5"/><path d="M4 17 L13 6 L22 17 Z" fill="${c}"/></svg>`;
 
 function nav() {
   if (!S.navOpen) return '';
-  const chat = (id) => threadBtn(id, CHATS[id].name, CHATS[id].meta, 'background:#fff;color:#000;');
-  const sub = (id) => threadBtn(id, '↳ ' + SUBS[id].name, '', INVERT + 'margin-left:20px;width:calc(100% - 20px);');
+  const chat = (id) => {
+    if (!shown(id)) return '';
+    const ui = S.chatMode[id] === 'ui';
+    return threadBtn(id, CHATS[id].name, ui ? '↳ ' + SUBS[CHAT_UI[id]].name : CHATS[id].meta, ui ? INVERT : 'background:#fff;color:#000;');
+  };
+  const hist = S.histOpen ? (S.closed.length ? S.closed.slice().reverse().map((id) =>
+      `<button data-click="${on(() => reopen(id))}" style="width:100%;min-height:40px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:#666;text-align:left"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nameOf(id))}</span><span style="font-size:11px;flex:none">reopen</span></button>`).join('')
+    : `<div style="padding:4px 12px;font-size:13px;color:#666">Closed threads land here.</div>`) : '';
   return `<nav aria-label="Threads" class="${S.fx.nav ? 'slideIn' : ''}" style="flex:1 1 240px;padding:28px 20px;border-right:1px solid #000;display:flex;flex-direction:column;gap:6px;position:relative;z-index:2;background:#fff">
     <div style="display:flex;align-items:center;gap:8px;padding:0 0 10px 12px">${MARK('#000', 14)}
       <span style="flex:1;font-size:14px;font-weight:600;letter-spacing:-.02em">Halla</span>
       <button data-click="${on(() => set({ navOpen: false, fx: { island: true } }))}" aria-label="Close menu" style="width:36px;height:36px;border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2 L4 6 L8 10"/></svg></button>
     </div>
     ${head('Site')}
-    ${threadBtn('site', 'halla.example', P[S.site.page], INVERT)}
+    ${threadBtn('site', 'halla.example', P[S.site.page], INVERT, false)}
     <div style="padding:2px 12px 8px 24px;font-size:11px;color:#666;line-height:1.4">${esc(S.site.hist.slice(-4).map((p) => P[p]).join(' → '))} · joined</div>
-    ${S.kept.map((k) => threadBtn(k.id, P[k.page], '✎ kept', INVERT)).join('')}
-    ${head('Chats')}${chat('churn')}${sub('churnlist')}${chat('refund')}${chat('webhooks')}${sub('failed')}
+    ${S.kept.filter((k) => shown(k.id)).map((k) => threadBtn(k.id, P[k.page], '✎ kept', INVERT)).join('')}
+    ${head('Chats')}${chat('churn')}${chat('refund')}${chat('webhooks')}
     ${head('Reminders')}
-    ${S.rems.map((r) => threadBtn(r.id, r.t, '', 'background:#fff;color:#000;border:1px solid #000;') + `<div style="padding:2px 12px 6px 24px;font-size:11px;color:#666">from ${esc(r.from)}</div>`).join('')}
+    ${S.rems.filter((r) => shown(r.id)).map((r) => threadBtn(r.id, r.t, '', 'background:#fff;color:#000;border:1px solid #000;') + `<div style="padding:2px 12px 6px 24px;font-size:11px;color:#666">from ${esc(r.from)}</div>`).join('')}
+    <button data-click="${on(() => set({ histOpen: !S.histOpen }))}" aria-expanded="${S.histOpen}" class="tag" style="width:100%;padding:22px 12px 8px;display:flex;justify-content:space-between">History · ${S.closed.length}<span>${S.histOpen ? 'Hide' : 'Show'}</span></button>
+    ${hist}
   </nav>`;
 }
 
 function header(kind, page) {
   const kids = Object.keys(SUBS).filter((id) => SUBS[id].parent === S.sel).map((id) => SUBS[id].name);
-  const trail = kind === 'site' ? ['halla.example', P[page]] : kind === 'kept' ? ['halla.example', P[page], 'kept'] : kind === 'rem' ? [remSel().from, 'Reminder', remSel().t] : kind === 'sub' ? [CHATS[SUBS[S.sel].parent].name, SUBS[S.sel].name] : ['Chats', CHATS[S.sel].name];
-  const label = kind === 'site' ? 'Site · pages join one thread' : kind === 'kept' ? 'Kept · has your text' : kind === 'rem' ? 'Reminder · page partly filled' : kind === 'sub' ? 'Sub UI · from chat' : 'Chat' + (kids.length ? ' · opened ' + kids.join(', ') : '');
-  const count = 1 + S.kept.length + S.rems.length + Object.keys(CHATS).length + Object.keys(SUBS).length;
+  const trail = kind === 'site' ? ['halla.example', P[page]] : kind === 'kept' ? ['halla.example', P[page], 'kept'] : kind === 'rem' ? [remSel().from, 'Reminder', remSel().t] : kind === 'sub' ? [CHATS[S.sel].name, SUBS[subId()].name] : ['Chats', CHATS[S.sel].name];
+  const label = kind === 'site' ? 'Site · pages join one thread' : kind === 'kept' ? 'Kept · has your text' : kind === 'rem' ? 'Reminder · page partly filled' : kind === 'sub' ? 'Chat → UI · chat clipped above' : 'Chat' + (kids.length ? ' · opened ' + kids.join(', ') : '');
+  const count = 1 + S.kept.concat(S.rems).map((x) => x.id).concat(Object.keys(CHATS)).filter(shown).length;
   const island = S.navOpen ? '' : `<button class="${S.fx.island ? 'island' : ''}" data-click="${on(() => set({ navOpen: true, fx: { nav: true, reveal: true } }))}" aria-label="Open menu" style="min-height:40px;padding:0 16px 0 10px;margin-right:12px;border-radius:20px;background:#000;color:#fff;display:flex;align-items:center;gap:10px;font-size:13px">${MARK('#fff', 16)}<span style="font-weight:600">Halla</span><span style="opacity:.6">${count} threads</span></button>`;
   return `<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 48px;min-height:44px;border-bottom:1px solid #000">
     <div style="display:flex;align-items:center;gap:10px;font-size:13px;flex-wrap:wrap">${island}
@@ -230,7 +254,7 @@ function header(kind, page) {
 }
 
 function siteTop(kind, page) {
-  const tabs = kind === 'sub' ? `<span class="muted" style="font-size:14px">/ ${esc(CHATS[SUBS[S.sel].parent].name)}</span>` :
+  const tabs = kind === 'sub' ? `<span class="muted" style="font-size:14px">/ ${esc(CHATS[S.sel].name)}</span>` :
     `<div class="seg" style="background:#F1F0EC">${NAV.map((p) => `<button class="${p === page ? 'on' : ''}" data-click="${on(() => navSite(p))}">${P[p]}</button>`).join('')}</div>
      <span style="flex:1"></span>
      <span class="muted" style="min-height:36px;min-width:180px;padding:0 12px;display:flex;align-items:center;gap:8px;border:1px solid #E7E6E1;border-radius:10px;font-size:13px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>Search<span style="margin-left:auto;font-size:11px;padding:1px 5px;border:1px solid #E7E6E1;border-radius:5px">⌘K</span></span>
@@ -314,9 +338,9 @@ function message(f) {
 }
 
 function subPage() {
-  const t = SUBS[S.sel], active = S.filt[S.sel];
+  const sid = subId(), t = SUBS[sid], active = S.filt[sid];
   return `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><h1 class="p">${t.heading}</h1>
-      <div class="seg">${t.filters.map((f) => `<button class="${f === active ? 'on' : ''}" data-click="${on(() => push([{ k: 'act', t: 'filtered ' + f }], { filt: Object.assign({}, S.filt, { [S.sel]: f }) }))}">${f}</button>`).join('')}</div></div>
+      <div class="seg">${t.filters.map((f) => `<button class="${f === active ? 'on' : ''}" data-click="${on(() => push([{ k: 'act', t: 'filtered ' + f }], { filt: Object.assign({}, S.filt, { [sid]: f }) }))}">${f}</button>`).join('')}</div></div>
     <div class="card" style="overflow-x:auto"><div style="min-width:560px">
       <div class="row muted" style="padding:14px 20px;font-size:12px;border-bottom:1px solid #E7E6E1">${t.cols.map((c) => `<span>${c}</span>`).join('')}</div>
       ${t.rows.map((r) => `<button class="row" data-click="${on((e) => { if (e.detail > 1) return; push([{ k: 'act', t: 'clicked ' + r[0] }, { k: 'agent', t: t.ask(r) }], { open: true }); })}" style="width:100%;min-height:54px;padding:0 20px;border-bottom:1px solid #F1F0EC;font-size:14px">${r.map((c) => `<span>${esc(c)}</span>`).join('')}</button>`).join('')}
@@ -332,9 +356,9 @@ function stage(kind, page) {
       ${CHATS[id].chat.map((m) => m.who === 'You'
         ? `<div style="align-self:flex-end;max-width:75%;padding:12px 18px;border-radius:20px;background:#F0F0F0;font-size:16px;line-height:1.5">${esc(m.text)}</div>`
         : `<div style="display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.6"><p style="margin:0">${esc(m.text)}</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              ${m.go ? `<button data-click="${on(follow(m.go))}" style="min-height:40px;padding:0 14px;border-radius:20px;background:#000;color:#fff;font-size:14px;font-weight:500">↳ ${m.go.indexOf('site:') === 0 ? P[m.go.slice(5)] : SUBS[m.go].name}</button>` : ''}
-              <button data-click="${on(spawn)}" style="min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #000;font-size:14px">${has ? 'Open reminder' : '+ Reminder'}</button>
+            <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+              ${m.go ? `<button data-click="${on(follow(m.go))}" style="min-height:32px;padding:0;border-bottom:1px solid #000;font-size:14px">${m.go.indexOf('site:') === 0 ? 'Go to ' + P[m.go.slice(5)] : 'Open ' + SUBS[m.go].name + ' as UI'} →</button>` : ''}
+              <button data-click="${on(spawn)}" style="min-height:32px;padding:0;color:#666;font-size:14px">${has ? 'Open reminder' : '+ Reminder'}</button>
             </div></div>`).join('')}
     </section>`;
   }
@@ -343,7 +367,11 @@ function stage(kind, page) {
   const body = isSub ? subPage() : page === 'overview' ? overview() : page === 'invoices' ? invoices() : page === 'plans' ? plans() : page === 'message' ? message(fields) : signup(fields);
   const left = isSub ? 'Made by the agent · it knows this page' : kind === 'kept' ? 'Existing website · kept page' : kind === 'rem' ? 'Existing website · opened by a reminder' : 'Existing website · halla.example';
   const right = isSub ? 'Clicks here go to the agent' : kind === 'rem' ? 'The agent filled in what it knew · you finish it' : page === 'signup' ? 'Written pages don’t join · they stay as their own thread' : '';
-  return `<section style="flex:1;padding:28px 40px 180px;display:flex;flex-direction:column;gap:12px">
+  const lastAgent = isSub ? CHATS[S.sel].chat.filter((m) => m.who === 'Agent').slice(-1)[0].text : '';
+  const clip = isSub ? `<div style="display:flex;align-items:center;gap:12px;padding:6px 6px 6px 14px;border:1px solid #000;border-radius:16px;font-size:13px;max-width:760px">
+      <span class="tag" style="color:#000;flex:none">Chat</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#444">${esc(lastAgent)}</span>
+      <button data-click="${on(() => set({ chatMode: Object.assign({}, S.chatMode, { [S.sel]: 'chat' }) }))}" style="flex:none;min-height:32px;padding:0 12px;border-radius:16px;background:#000;color:#fff;font-size:12px">‹ Back to chat</button></div>` : '';
+  return `<section style="flex:1;padding:28px 40px 180px;display:flex;flex-direction:column;gap:12px">${clip}
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="tag">${left}</span><span class="tag" style="color:#000">${right}</span></div>
     <div class="site" style="border:1px solid #000;border-radius:20px;overflow:hidden;background:#F6F6F3">${siteTop(kind, page)}
       <div style="padding:32px;display:flex;flex-direction:column;gap:24px">${body}</div></div></section>`;
@@ -351,15 +379,16 @@ function stage(kind, page) {
 
 function bubble() {
   if (!S.open) return `<button data-click="${on(() => set({ open: true }))}" aria-label="Open agent" style="position:absolute;right:24px;bottom:24px;width:56px;height:56px;border:1px solid #000;border-radius:50%;background:#fff;box-shadow:4px 4px 0 #000;display:flex;align-items:center;justify-content:center"><span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#000"></span></button>`;
-  const last = S.log.slice(-3), fades = ['.18', '.45', '1'];
+  const last = S.logOpen ? S.log.slice() : S.log.slice(-3), fades = ['.18', '.45', '1'];
   const lines = last.map((e, i) => {
     const look = e.k === 'act' ? 'font-size:12px' : e.k === 'agent' ? 'font-size:14px;font-style:italic' : 'font-size:14px';
-    return `<p style="margin:0;line-height:1.35;opacity:${fades[i + 3 - last.length]};${look}">${e.k === 'act' ? '◦ you ' : ''}${esc(e.t)}</p>`;
+    return `<p style="margin:0;line-height:1.35;opacity:${S.logOpen ? 1 : fades[i + 3 - last.length]};${look}">${e.k === 'act' ? '◦ you ' : ''}${esc(e.t)}</p>`;
   }).join('');
   const chip = S.shot ? `<div style="align-self:flex-start;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 6px;border:1px solid #000;border-radius:8px;font-size:12px"><span aria-hidden="true" style="width:28px;height:20px;border:1px solid #000;border-radius:3px;background:repeating-linear-gradient(0deg,#fff 0 3px,#ddd 3px 4px)"></span>${esc(S.shot)}<button data-click="${on(() => set({ shot: null }))}" aria-label="Remove screenshot" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center">×</button></div>` : '';
   const shoot = () => { S.fx.flash = true; push([{ k: 'act', t: 'captured ' + curName() }], { shot: curName().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '') + '.png' }); };
   return `<aside aria-label="Agent" style="position:absolute;right:24px;bottom:24px;width:320px;max-width:calc(100% - 32px);background:#fff;border:1px solid #000;border-radius:20px;box-shadow:4px 4px 0 #000;padding:14px 14px 12px 18px;display:flex;flex-direction:column;gap:10px;z-index:7">
-    <div style="display:flex;flex-direction:column;gap:4px;padding-right:28px;position:relative">${lines}
+    <div style="display:flex;flex-direction:column;gap:4px;padding-right:28px;position:relative;${S.logOpen ? 'max-height:260px;overflow:auto' : ''}">${lines}
+      <button data-click="${on(() => set({ logOpen: !S.logOpen }))}" aria-expanded="${S.logOpen}" class="tag" style="align-self:flex-start;min-height:24px">${S.logOpen ? 'Less' : 'History · ' + S.log.length}</button>
       <button data-click="${on(() => set({ open: false }))}" aria-label="Minimise agent" style="position:absolute;top:-6px;right:-4px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:16px">–</button></div>
     ${chip}
     <div style="display:flex;align-items:center;gap:8px">
