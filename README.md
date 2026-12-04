@@ -8,8 +8,11 @@ Concepting chats and UIs as one thing.
 
 A chat app with a sidebar like ChatGPT, Claude or Grok, where some of the threads are real UIs.
 
-- **Any website can be a thread.** An existing portal opens inside the app and keeps its own look. Its navigation moves into the sidebar.
-- **One agent, always present.** It lives in a small floating bubble, sees every thread and tracks what you click. Only the last three lines show, and older lines fade out.
+- **Any website can be a thread.** The demo has three typical kinds of site: a SaaS portal (Halla), an official city services site (Kaarna) and a web shop (Norrvik). Each keeps its own look.
+- **More than one assistant.** Your own agent sees every thread. Each site also has its own helper that only knows that site. Both show in the bubble as avatars, and you choose which one you're talking to.
+- **A helper opens each page.** Like the old Office paperclip, but quieter: one short tip with at most one action. It shrinks to its avatar when you close it.
+- **Agent notes on pages.** Your agent pins small numbered notes where they matter, such as "card failed 3 times" on an invoice. You can turn them off.
+- **The bubble.** Your agent lives in a small floating bubble and tracks what you click. Only the last three lines show, and older lines fade out.
 - **Navigation joins.** Moving around a site stays in one thread, so the app doesn't turn into another browser full of tabs. A page where you have typed something doesn't join: it's kept as its own thread.
 - **A chat can turn into a UI.** "Open as UI →" turns the chat into a UI view in the same thread, and the chat stays as a small strip on top. A page the agent makes looks like the rest of the site, but the agent knows what is on it, so clicks there go to the agent.
 - **Close and look back.** Any thread except the site can be closed. Closed threads go to History, where you can reopen them. The agent bubble also keeps its full log under History.

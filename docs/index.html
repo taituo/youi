@@ -4,17 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>youi: chats and UIs as one thread list</title>
-<meta name="description" content="Concept demo: a chat app where some threads are real websites, run by one always-present agent.">
+<meta name="description" content="Concept demo: a chat app where some threads are real websites, with one personal agent and a helper per site.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#000;background:#fff;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
-input{font:inherit}
+input,textarea{font:inherit}
 .tag{font-size:11px;color:#666;letter-spacing:.08em;text-transform:uppercase}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.site{font-family:Geist,"Helvetica Neue",Arial,sans-serif;color:#16181D}
+.halla{font-family:Geist,"Helvetica Neue",Arial,sans-serif;color:#16181D;background:#F6F6F3}
+.city{font-family:"Public Sans",Arial,sans-serif;color:#1B1F2A;background:#fff}
+.shop{font-family:Geist,"Helvetica Neue",Arial,sans-serif;color:#1C1917;background:#FAF7F2}
 .card{background:#fff;border:1px solid #E7E6E1;border-radius:16px}
 .muted{color:#5F636A}
 .srow{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr 1fr;gap:16px;align-items:center;text-align:left}
@@ -23,153 +25,246 @@ input{font:inherit}
 .seg button{min-height:34px;padding:0 14px;border-radius:9px;font-size:14px;font-weight:500;color:#5F636A}
 .seg button.on{background:#fff;color:#16181D;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 h1.p{margin:0;font-size:34px;font-weight:600;letter-spacing:-.03em}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld>span{display:flex;align-items:center;font-size:13px;font-weight:500}
+.fld input,.fld textarea{min-height:44px;padding:10px 12px;border:1px solid #CFCDC6;border-radius:10px;font-size:15px;line-height:1.45;background:#fff;color:inherit}
+.city .fld input,.city .fld textarea{border-radius:4px;border:1px solid #8C96AB}
+.av{border-radius:50%;display:inline-flex;align-items:center;justify-content:center;gap:16%;flex:none}
+.av i{width:14%;height:14%;min-width:2px;min-height:2px;background:#fff;border-radius:50%;animation:blink 6s infinite}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.15)}}
+.pin{width:18px;height:18px;border-radius:50%;background:#000;color:#fff;font:600 10px/18px "Helvetica Neue",Arial,sans-serif;text-align:center;flex:none}
+.pop{position:absolute;left:24px;top:-6px;z-index:8;width:230px;padding:8px 10px;border-radius:10px;background:#000;color:#fff;font:400 12px/1.4 "Helvetica Neue",Arial,sans-serif;text-align:left;letter-spacing:0;text-transform:none}
 .slideIn{animation:slideIn .6s cubic-bezier(.3,1.25,.4,1) both}
 @keyframes slideIn{0%{clip-path:inset(18px 72% 94% 20px round 22px);background:#000}35%{background:#000}60%{background:#fff}100%{clip-path:inset(0 0 0 0 round 0);background:#fff}}
 .reveal{animation:reveal .9s ease-out both}
 @keyframes reveal{0%{filter:blur(16px);opacity:.45}100%{filter:blur(0);opacity:1}}
 .island{animation:island .4s cubic-bezier(.2,.75,.25,1) both;transform-origin:left center}
 @keyframes island{from{transform:scaleX(.4);opacity:0}to{transform:none;opacity:1}}
+.greet{animation:greet .5s cubic-bezier(.3,1.3,.5,1) both}
+@keyframes greet{from{transform:translateY(16px) scale(.92);opacity:0}to{transform:none;opacity:1}}
 .flash{animation:flash .45s ease-out both}
 @keyframes flash{from{opacity:.9}to{opacity:0}}
-@media (prefers-reduced-motion:reduce){.slideIn,.reveal,.island,.flash{animation:none}.flash{opacity:0}}
+@media (prefers-reduced-motion:reduce){.slideIn,.reveal,.island,.greet,.flash,.av i{animation:none}.flash{opacity:0}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
-// youi concept demo. One file, no build step. All data is invented.
-const P = { overview: 'Overview', invoices: 'Invoices', plans: 'Plans', signup: 'New customer', message: 'Message customer' };
-const NAV = ['overview', 'invoices', 'plans', 'signup'];
+// youi concept demo. One file, no build step. Every company, person and number here is invented.
+
+// ---------- sites ----------
+const SITES = {
+  halla: { name: 'halla.example', kind: 'SaaS portal', brand: 'Halla', color: '#0F6B4F', helper: 'Halla assistant',
+    pages: { overview: 'Overview', invoices: 'Invoices', plans: 'Plans', signup: 'New customer', message: 'Message customer' },
+    nav: ['overview', 'invoices', 'plans', 'signup'] },
+  city: { name: 'kaarna.example', kind: 'Official site', brand: 'City of Kaarna', color: '#12306B', helper: 'City guide',
+    pages: { services: 'Services', permit: 'Building permit', mine: 'My applications' },
+    nav: ['services', 'permit', 'mine'] },
+  shop: { name: 'norrvik.example', kind: 'Web shop', brand: 'Norrvik', color: '#C2410C', helper: 'Norrvik helper',
+    pages: { shop: 'Shop', product: 'Trail jacket', cart: 'Cart' },
+    nav: ['shop', 'product', 'cart'] }
+};
+const FORMS = { halla: ['signup', 'message'], city: ['permit'], shop: ['cart'] };
+// Typing into any of these makes a page "written": it no longer joins, it is kept.
+const WRITE = ['company', 'email', 'to', 'ref', 'body', 'property', 'project', 'area', 'desc', 'name', 'address'];
+const written = (f) => WRITE.some((k) => f && String(f[k] || '').trim());
+
 const INV = [['INV-2041','Koski Oy','12 Nov','€1,240','Overdue'],['INV-2038','Kivi & Co','9 Nov','€860','Overdue'],['INV-2033','Saari Studio','3 Nov','€2,100','Overdue'],['INV-2029','Metsä Ltd','28 Oct','€415','Overdue'],['INV-2017','Ranta Labs','21 Oct','€3,050','Overdue'],['INV-2011','Tuuli Oy','14 Oct','€720','Overdue'],['INV-2052','Lumi Oy','18 Dec','€640','Open'],['INV-2050','Koski Oy','15 Dec','€1,920','Open'],['INV-2044','Koski Oy','1 Dec','€980','Paid'],['INV-2043','Vaara Group','30 Nov','€4,400','Paid']];
-const BADGE = { Overdue: 'background:#FEF0EE;color:#B42318', Open: 'background:#EEF3FF;color:#1D4ED8', Paid: 'background:#E9F6EF;color:#0F6B4F' };
+const BADGE = { Overdue: 'background:#FEF0EE;color:#B42318', Open: 'background:#EEF3FF;color:#1D4ED8', Paid: 'background:#E9F6EF;color:#0F6B4F',
+  Approved: 'background:#E6F4EA;color:#14532D', 'In review': 'background:#FFF4D6;color:#7A4B00', Draft: 'background:#EEF0F4;color:#3B4458' };
+const APPS = [['KA-1240', 'Fence', '2 Oct 2026', 'In review'], ['KA-1209', 'Parking permit, zone B', '14 Jun 2026', 'Approved'], ['KA-1182', 'Garage extension', '12 Mar 2026', 'Approved']];
+const PRODUCTS = { jacket: { n: 'Trail jacket', p: 189, was: 229, tone: '#3F4A3C' }, beanie: { n: 'Wool beanie', p: 29, tone: '#B45309' }, socks: { n: 'Merino socks', p: 19, tone: '#57534E' }, vest: { n: 'Down vest', p: 129, tone: '#1E3A5F' } };
+
+// What each site's own helper says when a page opens.
+const TIPS = {
+  halla: { overview: { t: '6 invoices are overdue. Want to see them?', a: 'Show overdue', go: ['halla', 'invoices'] },
+    invoices: { t: 'Tuuli Oy’s card failed three times. A personal note usually works better than another automatic reminder.' },
+    plans: { t: 'You’re on Team. Starter would be enough for a single user.' },
+    signup: { t: 'Only company and email are needed. The invite goes out straight away.' },
+    message: { t: 'Short messages get paid faster. Three lines is plenty.' } },
+  city: { services: { t: 'Hi! Planning to build something? The building permit is the place to start.', a: 'Building permit', go: ['city', 'permit'] },
+    permit: { t: 'Permits usually take 4–6 weeks. Attaching a site plan now saves a round of questions.' },
+    mine: { t: 'KA-1240 is waiting for the neighbour hearing. Nothing is needed from you yet.' } },
+  shop: { shop: { t: 'The winter sale ends Sunday. Jackets are 20% off.', a: 'See the jacket', go: ['shop', 'product'] },
+    product: { t: 'This jacket runs a little small. Most people take one size up.' },
+    cart: { t: 'Delivery is free over €150.' } }
+};
+// Notes your own agent pins on pages. Small, numbered, can be switched off.
+const NOTES = {
+  halla: { overview: { overdue: 'Tuuli Oy’s invoice is the oldest: 51 days.' }, invoices: { 'INV-2011': 'Card failed 3 times. From your chat “Webhook retries”.', 'INV-2017': 'Same card failure as INV-2011.' } },
+  city: { permit: { property: 'Taken from your earlier application KA-1182.' } },
+  shop: { product: { size: 'You bought M last time.' }, cart: { total: 'You said in a chat to keep this under €250.' } }
+};
+
+// ---------- chats, agent-made pages, reminders ----------
 const SUBS = {
-  churnlist: { parent: 'churn', name: 'Churn list', heading: 'Churn risk', filters: ['30+ days','60+ days'], cols: ['Account','Plan','Seats','Inactive'],
+  churnlist: { parent: 'churn', name: 'Churn list', heading: 'Churn risk', filters: ['30+ days', '60+ days'], cols: ['Account', 'Plan', 'Seats', 'Inactive'],
     rows: [['Saari Studio','Team','12','41 days'],['Ranta Labs','Business','48','37 days'],['Kivi & Co','Team','6','35 days'],['Lumi Oy','Starter','3','33 days'],['Koski Oy','Business','30','31 days']],
     ask: (r) => `${r[0]}: ${r[2]} seats on ${r[1]}, quiet for ${r[3]}. Draft a check-in email?` },
-  failed: { parent: 'webhooks', name: 'Failed events', heading: 'Failed events', filters: ['All','Retrying','Gave up'], cols: ['Event','Invoice','Attempts','Last try'],
+  failed: { parent: 'webhooks', name: 'Failed events', heading: 'Failed events', filters: ['All', 'Retrying', 'Gave up'], cols: ['Event', 'Invoice', 'Attempts', 'Last try'],
     rows: [['evt_8812','INV-2017','3','02:14'],['evt_8790','INV-2011','3','01:52'],['evt_8761','INV-2038','2','01:30']],
     ask: (r) => `${r[0]} failed ${r[2]} times on ${r[1]}. Retry it now?` }
 };
+const CHAT_UI = { churn: 'churnlist', webhooks: 'failed' };
 const CHATS = {
   churn: { name: 'Q4 churn question', meta: '2m', chat: [
     { who: 'You', text: 'Which customers look like churn risks?' },
-    { who: 'Agent', text: 'Five accounts have been inactive for more than 30 days. I opened them as a list under this chat.', go: 'churnlist' }] },
+    { who: 'Agent', text: 'Five accounts have been inactive for more than 30 days. I can show them as a list.', go: { sub: 'churnlist' } }] },
+  sauna: { name: 'Garden sauna permit', meta: '3h', chat: [
+    { who: 'You', text: 'Do I need a permit for a garden sauna?' },
+    { who: 'Agent', text: 'In Kaarna you do if it is over 15 m². I opened the application and filled in what I already know.', go: { site: 'city', page: 'permit', fill: { property: 'KA-091-4-17', project: 'Garden sauna', area: '18' } } }] },
   refund: { name: 'Refund policy draft', meta: '1h', chat: [
     { who: 'You', text: 'Draft a refund policy for annual plans.' },
-    { who: 'Agent', text: 'Drafted. I left out the six overdue invoices on the Invoices page.', go: 'site:invoices' }] },
+    { who: 'Agent', text: 'Drafted. I left out the six overdue invoices on the Invoices page.', go: { site: 'halla', page: 'invoices' } }] },
   webhooks: { name: 'Webhook retries', meta: 'Yesterday', chat: [
     { who: 'You', text: 'Why are payment webhooks failing?' },
-    { who: 'Agent', text: 'Retries stop after three attempts. I listed the failed events under this chat.', go: 'failed' }] }
+    { who: 'Agent', text: 'Retries stop after three attempts. I can list the failed events.', go: { sub: 'failed' } }] }
 };
-const CHAT_UI = { churn: 'churnlist', webhooks: 'failed' };
-const EMPTY = () => ({ company: '', email: '', plan: 'Team' });
-// Reminders are spun from a chat. Each opens a site page that the agent has already partly filled.
+// Reminders are spun from a chat. Each opens a site page the agent has already partly filled.
 const REM_FROM = {
-  churn: { t: 'Check in with Saari Studio', fields: { to: 'Saari Studio', ref: 'Team plan · inactive 41 days', body: 'Hi! We noticed your team hasn’t been in Halla for a few weeks. Is there anything ' } },
-  refund: { t: 'Send refund policy to Koski Oy', fields: { to: 'Koski Oy', ref: 'Refunds on annual plans', body: 'Hi Anna, here is our updated refund policy for annual plans: ' } },
-  webhooks: { t: 'Chase Tuuli Oy', fields: { to: 'Tuuli Oy', ref: 'INV-2011 · €720', body: 'Hi! A quick reminder that INV-2011 (€720) was due on 14 Oct. Our card payment didn’t go through, so ' } }
+  churn: { t: 'Check in with Saari Studio', site: 'halla', page: 'message', fields: { to: 'Saari Studio', ref: 'Team plan · inactive 41 days', body: 'Hi! We noticed your team hasn’t been in Halla for a few weeks. Is there anything ' } },
+  sauna: { t: 'Finish the sauna permit', site: 'city', page: 'permit', fields: { property: 'KA-091-4-17', project: 'Garden sauna', area: '18', desc: 'A wood-fired sauna of about 18 m² at the back of the garden, ' } },
+  refund: { t: 'Send refund policy to Koski Oy', site: 'halla', page: 'message', fields: { to: 'Koski Oy', ref: 'Refunds on annual plans', body: 'Hi Anna, here is our updated refund policy for annual plans: ' } },
+  webhooks: { t: 'Chase Tuuli Oy', site: 'halla', page: 'message', fields: { to: 'Tuuli Oy', ref: 'INV-2011 · €720', body: 'Hi! A quick reminder that INV-2011 (€720) was due on 14 Oct. Our card payment didn’t go through, so ' } }
 };
-const mkRem = (from, id) => ({ id: id || 'r' + Date.now(), t: REM_FROM[from].t, from: CHATS[from].name, page: 'message', fields: Object.assign({}, REM_FROM[from].fields) });
+const mkRem = (from, id) => Object.assign({ id: id || 'r' + Date.now(), from: CHATS[from].name }, REM_FROM[from], { fields: Object.assign({}, REM_FROM[from].fields) });
 
+// ---------- state ----------
 const S = {
-  sel: 'site',
-  site: { page: 'overview', hist: ['plans', 'invoices', 'overview'] },
-  siteFields: EMPTY(),
-  kept: [{ id: 'k1', page: 'signup', fields: { company: 'Koski Oy', email: 'anna@koski.example', plan: 'Team' } }],
+  sel: 'site:halla',
+  sites: { halla: { page: 'overview', hist: ['plans', 'invoices', 'overview'] }, city: { page: 'services', hist: ['services'] }, shop: { page: 'shop', hist: ['shop'] } },
+  fields: { halla: {}, city: {}, shop: {} },
+  kept: [{ id: 'k1', site: 'halla', page: 'signup', fields: { company: 'Koski Oy', email: 'anna@koski.example', plan: 'Team' } }],
+  rems: [mkRem('webhooks', 'r1'), mkRem('sauna', 'r2')],
   filt: { invoices: 'Overdue', churnlist: '30+ days', failed: 'Gave up' },
-  log: [{ k: 'act', t: 'went to Invoices · joined' }, { k: 'act', t: 'went to Overview · joined' }, { k: 'agent', t: 'New customer still had your text, so it stayed as its own thread.' }],
-  rems: [mkRem('webhooks', 'r1'), mkRem('churn', 'r2')],
   chatMode: {}, closed: [], histOpen: false, logOpen: false,
+  log: [{ k: 'act', t: 'went to Invoices · joined' }, { k: 'act', t: 'went to Overview · joined' }, { k: 'agent', t: 'New customer still had your text, so it stayed as its own thread.' }],
+  greet: { halla: 'open', city: 'open', shop: 'open' }, notesOn: true, noteOpen: null, talkTo: 'agent',
+  size: 'M', cart: [{ p: 'beanie', size: 'One size' }],
   open: true, navOpen: true, draft: '', point: null, hereDraft: '', shot: null,
   fx: {} // one-shot animations for the next render
 };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let H = {}, hn = 0;
+let H = {}, hn = 0, pn = 0;
 const on = (fn) => { const id = 'h' + (hn++); H[id] = fn; return id; };
 const set = (patch) => { Object.assign(S, patch); render(); };
 const push = (entries, patch) => set(Object.assign({ log: S.log.concat(entries).slice(-50) }, patch || {}));
-const written = (f) => !!((f.company || '').trim() || (f.email || '').trim());
+const shown = (id) => !S.closed.includes(id);
+const av = (color, s) => `<span class="av" aria-hidden="true" style="width:${s}px;height:${s}px;background:${color}"><i></i><i></i></span>`;
+const euro = (n) => '€' + n.toLocaleString('en-US');
 
 function kindOf() {
-  if (S.sel === 'site') return 'site';
+  if (S.sel.indexOf('site:') === 0) return 'site';
   if (S.kept.find((k) => k.id === S.sel)) return 'kept';
   if (S.rems.find((r) => r.id === S.sel)) return 'rem';
   return S.chatMode[S.sel] === 'ui' ? 'sub' : 'chat';
 }
-function subId() { return CHAT_UI[S.sel]; }
-function keptSel() { return S.kept.find((k) => k.id === S.sel); }
-function remSel() { return S.rems.find((r) => r.id === S.sel); }
-function pageOf(kind) { return kind === 'site' ? S.site.page : kind === 'kept' ? keptSel().page : kind === 'rem' ? 'message' : null; }
+function ctx() {
+  const kind = kindOf();
+  if (kind === 'site') { const s = S.sel.slice(5); return { kind, site: s, page: S.sites[s].page, fields: S.fields[s] }; }
+  if (kind === 'kept' || kind === 'rem') { const o = (kind === 'kept' ? S.kept : S.rems).find((x) => x.id === S.sel); return { kind, site: o.site, page: o.page, fields: o.fields, obj: o }; }
+  return { kind, site: null, page: null, fields: {} };
+}
 function curName() {
-  const k = kindOf();
-  return k === 'site' ? P[S.site.page] : k === 'kept' ? P[keptSel().page] + ' (kept)' : k === 'rem' ? remSel().t : k === 'chat' ? CHATS[S.sel].name : SUBS[subId()].name;
+  const c = ctx();
+  if (c.kind === 'site') return SITES[c.site].pages[c.page];
+  if (c.kind === 'kept') return SITES[c.site].pages[c.page] + ' (kept)';
+  if (c.kind === 'rem') return c.obj.t;
+  if (c.kind === 'chat') return CHATS[S.sel].name;
+  return SUBS[CHAT_UI[S.sel]].name;
 }
 function nameOf(id) {
-  if (id === 'site') return 'halla.example';
+  if (id.indexOf('site:') === 0) return SITES[id.slice(5)].name;
   if (CHATS[id]) return CHATS[id].name;
   if (SUBS[id]) return SUBS[id].name;
   const k = S.kept.find((x) => x.id === id);
-  if (k) return P[k.page] + ' (kept)';
+  if (k) return SITES[k.site].pages[k.page] + ' (kept)';
   const r = S.rems.find((x) => x.id === id);
   return r ? r.t : id;
 }
+function setField(key, v) {
+  const c = ctx();
+  if (c.kind === 'site') S.fields[c.site] = Object.assign({}, S.fields[c.site], { [key]: v });
+  else if (c.obj) c.obj.fields = Object.assign({}, c.obj.fields, { [key]: v });
+}
 
-// Moving inside the site joins the one site thread, unless the page you leave has your text.
-function navSite(pg, extra, pre, more) {
-  const kind = kindOf();
-  if (kind === 'site' && pg === S.site.page && !extra) {
-    if (pre) push(pre.concat([{ k: 'agent', t: 'You’re already on ' + P[pg] + '.' }]), more);
+// Moving inside a site joins that site's one thread, unless the page you leave has your text.
+function navSite(site, pg, extra, pre, more) {
+  const sid = 'site:' + site, cur = S.sites[site], L = SITES[site].pages;
+  if (S.sel === sid && pg === cur.page && !extra) {
+    if (pre) push(pre.concat([{ k: 'agent', t: 'You’re already on ' + L[pg] + '.' }]), more);
     return;
   }
   const entries = (pre || []).slice();
-  const patch = Object.assign({ sel: 'site', point: null }, more || {});
-  let kept = S.kept, fields = S.siteFields;
-  if (pg !== S.site.page && written(fields)) {
-    kept = kept.concat([{ id: 'k' + Date.now(), page: S.site.page, fields: fields }]);
-    entries.push({ k: 'agent', t: P[S.site.page] + ' has your text, so I kept it as its own thread.' });
-    fields = EMPTY();
+  const patch = Object.assign({ sel: sid, point: null, noteOpen: null, closed: S.closed.filter((x) => x !== sid) }, more || {});
+  let kept = S.kept, fields = S.fields[site] || {};
+  if (pg !== cur.page && written(fields)) {
+    kept = kept.concat([{ id: 'k' + Date.now(), site, page: cur.page, fields }]);
+    entries.push({ k: 'agent', t: L[cur.page] + ' has your text, so I kept it as its own thread.' });
+    fields = {};
   }
   if (extra) fields = Object.assign({}, fields, extra);
-  if (pg !== S.site.page) entries.push({ k: 'act', t: 'went to ' + P[pg] + ' · joined' });
+  if (pg !== cur.page) { entries.push({ k: 'act', t: 'went to ' + L[pg] + ' · joined' }); S.fx.greet = true; }
   patch.kept = kept;
-  patch.siteFields = fields;
-  patch.site = pg !== S.site.page ? { page: pg, hist: S.site.hist.concat([pg]).slice(-6) } : S.site;
+  patch.fields = Object.assign({}, S.fields, { [site]: fields });
+  patch.sites = Object.assign({}, S.sites, { [site]: pg !== cur.page ? { page: pg, hist: cur.hist.concat([pg]).slice(-6) } : cur });
   push(entries, patch);
 }
-const goTo = (id) => () => { if (id !== S.sel) push([{ k: 'act', t: 'opened ' + nameOf(id) }], { sel: id, point: null }); };
-// A chat converts into a UI session in the same thread; the chat stays clipped above it.
-const follow = (target) => target.indexOf('site:') === 0 ? () => navSite(target.slice(5)) :
-  () => push([{ k: 'act', t: 'opened ' + SUBS[target].name + ' as UI' }], { chatMode: Object.assign({}, S.chatMode, { [S.sel]: 'ui' }) });
+const goTo = (id) => () => { if (id !== S.sel) { if (id.indexOf('site:') === 0) S.fx.greet = true; push([{ k: 'act', t: 'opened ' + nameOf(id) }], { sel: id, point: null, noteOpen: null }); } };
+// A chat can turn into a UI view in the same thread; the chat stays clipped above it.
+const follow = (go) => go.site ? () => navSite(go.site, go.page, go.fill) :
+  () => push([{ k: 'act', t: 'opened ' + SUBS[go.sub].name + ' as UI' }], { chatMode: Object.assign({}, S.chatMode, { [S.sel]: 'ui' }) });
+function closeThread(id) {
+  const patch = { closed: S.closed.concat([id]) };
+  if (S.sel === id) patch.sel = Object.keys(SITES).map((s) => 'site:' + s).find((x) => x !== id && shown(x)) || 'churn';
+  push([{ k: 'act', t: 'closed ' + nameOf(id) }], patch);
+}
+function reopen(id) { push([{ k: 'act', t: 'reopened ' + nameOf(id) }], { closed: S.closed.filter((x) => x !== id), sel: id, point: null }); }
+
+function talkingTo() { const c = ctx(); return c.site && S.talkTo === c.site ? c.site : 'agent'; }
 
 function send() {
   const text = S.draft.trim() || (S.shot ? 'what’s wrong here?' : '');
   if (!text) return;
-  const low = text.toLowerCase();
-  const pageHit = Object.keys(P).find((p) => low.includes(P[p].toLowerCase()));
+  const low = text.toLowerCase(), c = ctx(), clear = { draft: '', shot: null }, you = [{ k: 'you', t: text }];
+  const helper = talkingTo();
+  if (helper !== 'agent') {
+    // A site's helper only knows its own site.
+    const s = SITES[helper];
+    const pg = Object.keys(s.pages).find((p) => low.includes(s.pages[p].toLowerCase()));
+    if (pg) return navSite(helper, pg, null, you.concat([{ k: 'site', who: helper, t: 'Here’s ' + s.pages[pg] + '.' }]), clear);
+    const out = /remind|chat|other|email|calendar/.test(low) ? 'I only know ' + s.name + '. Your agent can help with that.' : (TIPS[helper][c.page] || { t: 'Happy to help on this page.' }).t;
+    return push(you.concat([{ k: 'site', who: helper, t: out }]), clear);
+  }
   const threadHit = Object.keys(CHATS).concat(Object.keys(SUBS)).find((id) => low.includes(nameOf(id).toLowerCase()));
-  const clear = { draft: '', shot: null };
+  const order = [c.site].concat(Object.keys(SITES)).filter((x, i, a) => x && a.indexOf(x) === i);
+  let pageHit = null;
+  for (const s of order) { const p = Object.keys(SITES[s].pages).find((p) => low.includes(SITES[s].pages[p].toLowerCase())); if (p) { pageHit = [s, p]; break; } }
+  const siteHit = Object.keys(SITES).find((s) => low.includes(s) || low.includes(SITES[s].brand.toLowerCase()));
   if (/remind/.test(low)) {
-    const kind = kindOf();
     const title = text.replace(/remind me (to )?/i, '').trim().slice(0, 30) || 'Follow up';
     const cap = title.charAt(0).toUpperCase() + title.slice(1);
-    const from = kind === 'chat' || kind === 'sub' ? CHATS[S.sel].name : curName();
-    const rem = { id: 'r' + Date.now(), t: cap, from: from, page: 'message', fields: { to: '', ref: '', body: cap + ': ' } };
-    push([{ k: 'you', t: text }, { k: 'agent', t: 'Made a reminder. It opens a message page, partly filled.' }], Object.assign(clear, { rems: S.rems.concat([rem]) }));
+    const from = c.kind === 'chat' || c.kind === 'sub' ? CHATS[S.sel].name : curName();
+    const rem = c.site ? { id: 'r' + Date.now(), t: cap, from, site: c.site, page: c.page, fields: Object.assign({}, c.fields) }
+      : { id: 'r' + Date.now(), t: cap, from, site: 'halla', page: 'message', fields: { to: '', ref: '', body: cap + ': ' } };
+    push(you.concat([{ k: 'agent', t: 'Made a reminder. It opens the page partly filled.' }]), Object.assign(clear, { rems: S.rems.concat([rem]) }));
   } else if (threadHit) {
     const parent = SUBS[threadHit] ? SUBS[threadHit].parent : threadHit;
-    const mode = SUBS[threadHit] ? 'ui' : 'chat';
-    push([{ k: 'you', t: text }, { k: 'agent', t: 'Opened ' + nameOf(threadHit) + '.' }], Object.assign(clear, { sel: parent, point: null,
-      closed: S.closed.filter((x) => x !== parent), chatMode: Object.assign({}, S.chatMode, { [parent]: mode }) }));
+    push(you.concat([{ k: 'agent', t: 'Opened ' + nameOf(threadHit) + '.' }]), Object.assign(clear, { sel: parent, point: null,
+      closed: S.closed.filter((x) => x !== parent), chatMode: Object.assign({}, S.chatMode, { [parent]: SUBS[threadHit] ? 'ui' : 'chat' }) }));
   } else if (pageHit) {
-    navSite(pageHit, null, [{ k: 'you', t: text }], clear);
+    navSite(pageHit[0], pageHit[1], null, you, clear);
+  } else if (siteHit) {
+    S.fx.greet = true;
+    push(you.concat([{ k: 'agent', t: 'Opened ' + SITES[siteHit].name + '.' }]), Object.assign(clear, { sel: 'site:' + siteHit, closed: S.closed.filter((x) => x !== 'site:' + siteHit) }));
   } else {
-    push([{ k: 'you', t: text }, { k: 'agent', t: S.shot ? 'Got the screenshot of ' + curName() + '. Looking.' : 'Noted. I can see ' + curName() + '.' }], clear);
+    push(you.concat([{ k: 'agent', t: S.shot ? 'Got the screenshot of ' + curName() + '. Looking.' : 'Noted. I can see ' + curName() + '.' }]), clear);
   }
 }
 
 function onPoint(e, el) {
-  if (e.target.closest('input,#here')) return;
+  if (e.target.closest('input,textarea,#here,.pin,.pop')) return;
   const box = el.getBoundingClientRect();
   const x = Math.max(12, Math.min(e.clientX - box.left, el.offsetWidth - 300));
   const y = Math.max(12, e.clientY - box.top - 20);
@@ -184,97 +279,135 @@ function askHere() {
   const q = S.hereDraft.trim() || 'what is this?';
   push([{ k: 'act', t: 'pointed at “' + p.label + '”' }, { k: 'you', t: q }, { k: 'agent', t: 'Looking at “' + p.label + '” on ' + curName() + '.' }], { point: null, hereDraft: '' });
 }
-function setField(key, v) {
-  const kind = kindOf();
-  if (kind === 'site') S.siteFields = Object.assign({}, S.siteFields, { [key]: v });
-  else if (kind === 'kept') S.kept = S.kept.map((k) => k.id === S.sel ? Object.assign({}, k, { fields: Object.assign({}, k.fields, { [key]: v }) }) : k);
-  else if (kind === 'rem') S.rems = S.rems.map((r) => r.id === S.sel ? Object.assign({}, r, { fields: Object.assign({}, r.fields, { [key]: v }) }) : r);
-}
 function submit() {
-  if (kindOf() === 'rem') { const r = remSel(); push([{ k: 'act', t: 'sent message to ' + (r.fields.to || 'customer') }, { k: 'agent', t: 'Sent. Reminder done.' }], { rems: S.rems.filter((x) => x.id !== r.id), sel: 'site' }); return; }
-  if (kindOf() === 'kept') push([{ k: 'act', t: 'created customer · kept thread closed' }], { kept: S.kept.filter((k) => k.id !== S.sel), sel: 'site' });
-  else push([{ k: 'act', t: 'created customer' }], { siteFields: EMPTY() });
+  const c = ctx(), what = {
+    'halla:signup': 'created customer ' + (c.fields.company || ''),
+    'halla:message': 'sent message to ' + (c.fields.to || 'customer'),
+    'city:permit': 'sent the permit application',
+    'shop:cart': 'paid ' + euro(S.cart.reduce((a, i) => a + PRODUCTS[i.p].p, 0))
+  }[c.site + ':' + c.page];
+  const extra = c.site === 'shop' ? { cart: [] } : {};
+  if (c.kind === 'kept' || c.kind === 'rem') {
+    const list = c.kind === 'kept' ? 'kept' : 'rems';
+    push([{ k: 'act', t: what }, { k: 'agent', t: c.kind === 'rem' ? 'Done. Reminder cleared.' : 'Done. Closed the kept page.' }],
+      Object.assign(extra, { [list]: S[list].filter((x) => x.id !== c.obj.id), sel: 'site:' + c.site }));
+  } else {
+    push([{ k: 'act', t: what }], Object.assign(extra, { fields: Object.assign({}, S.fields, { [c.site]: {} }) }));
+  }
 }
 
-// ---------- views ----------
+// ---------- small building blocks ----------
+function pin(c, key) {
+  const text = ((NOTES[c.site] || {})[c.page] || {})[key];
+  if (!S.notesOn || !text) return '';
+  const n = ++pn, id = c.site + ':' + c.page + ':' + key, open = S.noteOpen === id;
+  return `<span style="position:relative;display:inline-flex;vertical-align:middle;margin-left:6px"><button class="pin" data-click="${on(() => set({ noteOpen: open ? null : id }))}" aria-label="Agent note ${n}" aria-expanded="${open}">${n}</button>${open ? `<span class="pop" role="note">${esc(text)}</span>` : ''}</span>`;
+}
+function field(c, key, label, opts = {}) {
+  const v = esc(c.fields[key] || '');
+  const ctl = opts.area ? `<textarea id="f-${key}" rows="5" data-input="${on((x) => setField(key, x))}" placeholder="${opts.ph || ''}">${v}</textarea>`
+    : `<input id="f-${key}" data-input="${on((x) => setField(key, x))}" value="${v}" placeholder="${opts.ph || ''}">`;
+  return `<div class="fld"><span><label for="f-${key}">${label}</label>${pin(c, key)}</span>${ctl}</div>`;
+}
+
+// ---------- sidebar ----------
 const BASE = 'min-height:40px;display:flex;align-items:center;font-size:15px;';
 const INVERT = 'background:#000;color:#fff;font-weight:500;';
-const shown = (id) => !S.closed.includes(id);
-function closeThread(id) {
-  const patch = { closed: S.closed.concat([id]) };
-  if (S.sel === id) patch.sel = 'site';
-  push([{ k: 'act', t: 'closed ' + nameOf(id) }], patch);
-}
-function reopen(id) { push([{ k: 'act', t: 'reopened ' + nameOf(id) }], { closed: S.closed.filter((x) => x !== id), sel: id, point: null }); }
-function threadBtn(id, label, meta, look, closable = true) {
+function threadBtn(id, label, meta, look) {
   const ring = id === S.sel ? 'outline:2px solid #000;outline-offset:3px;' : '';
-  const x = closable ? `<button data-click="${on(() => closeThread(id))}" aria-label="Close ${esc(label)}" style="width:32px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px;opacity:.55">×</button>` : '';
-  return `<div style="${BASE + look + ring}"><button data-click="${on(goTo(id))}" style="flex:1;min-width:0;min-height:40px;padding:0 ${closable ? 4 : 12}px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-weight:inherit"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(label)}</span><span style="font-size:11px;font-weight:400;flex:none">${esc(meta)}</span></button>${x}</div>`;
+  return `<div style="${BASE + look + ring}"><button data-click="${on(goTo(id))}" style="flex:1;min-width:0;min-height:40px;padding:0 4px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-weight:inherit"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(label)}</span><span style="font-size:11px;font-weight:400;flex:none">${esc(meta)}</span></button><button data-click="${on(() => closeThread(id))}" aria-label="Close ${esc(label)}" style="width:32px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px;opacity:.55">×</button></div>`;
 }
 const head = (l) => `<div class="tag" style="padding:22px 12px 8px">${l}</div>`;
-const MARK = (c, s = 26) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="none" stroke="${c}" stroke-width="1.5"/><path d="M4 17 L13 6 L22 17 Z" fill="${c}"/></svg>`;
+const sub = (t) => `<div style="padding:2px 12px 6px 24px;font-size:11px;color:#666;line-height:1.4">${t}</div>`;
+const MARK = (c, s) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="none" stroke="${c}" stroke-width="1.5"/><path d="M4 17 L13 6 L22 17 Z" fill="${c}"/></svg>`;
 
 function nav() {
   if (!S.navOpen) return '';
-  const chat = (id) => {
-    if (!shown(id)) return '';
+  const sites = Object.keys(SITES).filter((s) => shown('site:' + s)).map((s) => {
+    const id = 'site:' + s;
+    return threadBtn(id, SITES[s].name, SITES[s].pages[S.sites[s].page], INVERT)
+      + (S.sel === id ? sub(esc(S.sites[s].hist.slice(-4).map((p) => SITES[s].pages[p]).join(' → ')) + ' · joined') : '');
+  }).join('');
+  const kept = S.kept.filter((k) => shown(k.id)).map((k) => threadBtn(k.id, SITES[k.site].pages[k.page], '✎ kept', INVERT)).join('');
+  const chats = Object.keys(CHATS).filter(shown).map((id) => {
     const ui = S.chatMode[id] === 'ui';
     return threadBtn(id, CHATS[id].name, ui ? '↳ ' + SUBS[CHAT_UI[id]].name : CHATS[id].meta, ui ? INVERT : 'background:#fff;color:#000;');
-  };
-  const hist = S.histOpen ? (S.closed.length ? S.closed.slice().reverse().map((id) =>
+  }).join('');
+  const rems = S.rems.filter((r) => shown(r.id)).map((r) => threadBtn(r.id, r.t, '', 'background:#fff;color:#000;border:1px solid #000;') + sub('from ' + esc(r.from))).join('');
+  const hist = !S.histOpen ? '' : S.closed.length ? S.closed.slice().reverse().map((id) =>
       `<button data-click="${on(() => reopen(id))}" style="width:100%;min-height:40px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:#666;text-align:left"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nameOf(id))}</span><span style="font-size:11px;flex:none">reopen</span></button>`).join('')
-    : `<div style="padding:4px 12px;font-size:13px;color:#666">Closed threads land here.</div>`) : '';
+    : `<div style="padding:4px 12px;font-size:13px;color:#666">Closed threads land here.</div>`;
   return `<nav aria-label="Threads" class="${S.fx.nav ? 'slideIn' : ''}" style="flex:1 1 240px;padding:28px 20px;border-right:1px solid #000;display:flex;flex-direction:column;gap:6px;position:relative;z-index:2;background:#fff">
     <div style="display:flex;align-items:center;gap:8px;padding:0 0 10px 12px">${MARK('#000', 14)}
-      <span style="flex:1;font-size:14px;font-weight:600;letter-spacing:-.02em">Halla</span>
+      <span style="flex:1;font-size:14px;font-weight:600;letter-spacing:-.02em">youi</span>
       <button data-click="${on(() => set({ navOpen: false, fx: { island: true } }))}" aria-label="Close menu" style="width:36px;height:36px;border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2 L4 6 L8 10"/></svg></button>
     </div>
-    ${head('Site')}
-    ${threadBtn('site', 'halla.example', P[S.site.page], INVERT, false)}
-    <div style="padding:2px 12px 8px 24px;font-size:11px;color:#666;line-height:1.4">${esc(S.site.hist.slice(-4).map((p) => P[p]).join(' → '))} · joined</div>
-    ${S.kept.filter((k) => shown(k.id)).map((k) => threadBtn(k.id, P[k.page], '✎ kept', INVERT)).join('')}
-    ${head('Chats')}${chat('churn')}${chat('refund')}${chat('webhooks')}
-    ${head('Reminders')}
-    ${S.rems.filter((r) => shown(r.id)).map((r) => threadBtn(r.id, r.t, '', 'background:#fff;color:#000;border:1px solid #000;') + `<div style="padding:2px 12px 6px 24px;font-size:11px;color:#666">from ${esc(r.from)}</div>`).join('')}
+    ${head('Sites')}${sites}${kept}
+    ${head('Chats')}${chats}
+    ${head('Reminders')}${rems}
     <button data-click="${on(() => set({ histOpen: !S.histOpen }))}" aria-expanded="${S.histOpen}" class="tag" style="width:100%;padding:22px 12px 8px;display:flex;justify-content:space-between">History · ${S.closed.length}<span>${S.histOpen ? 'Hide' : 'Show'}</span></button>
     ${hist}
   </nav>`;
 }
 
-function header(kind, page) {
-  const kids = Object.keys(SUBS).filter((id) => SUBS[id].parent === S.sel).map((id) => SUBS[id].name);
-  const trail = kind === 'site' ? ['halla.example', P[page]] : kind === 'kept' ? ['halla.example', P[page], 'kept'] : kind === 'rem' ? [remSel().from, 'Reminder', remSel().t] : kind === 'sub' ? [CHATS[S.sel].name, SUBS[subId()].name] : ['Chats', CHATS[S.sel].name];
-  const label = kind === 'site' ? 'Site · pages join one thread' : kind === 'kept' ? 'Kept · has your text' : kind === 'rem' ? 'Reminder · page partly filled' : kind === 'sub' ? 'Chat → UI · chat clipped above' : 'Chat' + (kids.length ? ' · opened ' + kids.join(', ') : '');
-  const count = 1 + S.kept.concat(S.rems).map((x) => x.id).concat(Object.keys(CHATS)).filter(shown).length;
-  const island = S.navOpen ? '' : `<button class="${S.fx.island ? 'island' : ''}" data-click="${on(() => set({ navOpen: true, fx: { nav: true, reveal: true } }))}" aria-label="Open menu" style="min-height:40px;padding:0 16px 0 10px;margin-right:12px;border-radius:20px;background:#000;color:#fff;display:flex;align-items:center;gap:10px;font-size:13px">${MARK('#fff', 16)}<span style="font-weight:600">Halla</span><span style="opacity:.6">${count} threads</span></button>`;
+function header(c) {
+  let trail, label;
+  if (c.kind === 'site') { trail = [SITES[c.site].name, SITES[c.site].pages[c.page]]; label = SITES[c.site].kind + ' · pages join one thread'; }
+  else if (c.kind === 'kept') { trail = [SITES[c.site].name, SITES[c.site].pages[c.page], 'kept']; label = 'Kept · has your text'; }
+  else if (c.kind === 'rem') { trail = [c.obj.from, 'Reminder', c.obj.t]; label = 'Reminder · page partly filled'; }
+  else if (c.kind === 'sub') { trail = [CHATS[S.sel].name, SUBS[CHAT_UI[S.sel]].name]; label = 'Chat → UI · chat clipped above'; }
+  else { trail = ['Chats', CHATS[S.sel].name]; label = 'Chat'; }
+  const count = Object.keys(SITES).map((s) => 'site:' + s).concat(S.kept.map((x) => x.id), S.rems.map((x) => x.id), Object.keys(CHATS)).filter(shown).length;
+  const island = S.navOpen ? '' : `<button class="${S.fx.island ? 'island' : ''}" data-click="${on(() => set({ navOpen: true, fx: { nav: true, reveal: true } }))}" aria-label="Open menu" style="min-height:40px;padding:0 16px 0 10px;margin-right:12px;border-radius:20px;background:#000;color:#fff;display:flex;align-items:center;gap:10px;font-size:13px">${MARK('#fff', 16)}<span style="font-weight:600">youi</span><span style="opacity:.6">${count} threads</span></button>`;
   return `<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 48px;min-height:44px;border-bottom:1px solid #000">
     <div style="display:flex;align-items:center;gap:10px;font-size:13px;flex-wrap:wrap">${island}
       ${trail.map((l, i) => `<span style="color:${i === trail.length - 1 ? '#000' : '#666'}">${esc(l)}</span>${i < trail.length - 1 ? '<span aria-hidden="true" style="color:#999">/</span>' : ''}`).join('')}
     </div><span class="tag">${label}</span></header>`;
 }
 
-function siteTop(kind, page) {
-  const tabs = kind === 'sub' ? `<span class="muted" style="font-size:14px">/ ${esc(CHATS[S.sel].name)}</span>` :
-    `<div class="seg" style="background:#F1F0EC">${NAV.map((p) => `<button class="${p === page ? 'on' : ''}" data-click="${on(() => navSite(p))}">${P[p]}</button>`).join('')}</div>
-     <span style="flex:1"></span>
-     <span class="muted" style="min-height:36px;min-width:180px;padding:0 12px;display:flex;align-items:center;gap:8px;border:1px solid #E7E6E1;border-radius:10px;font-size:13px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>Search<span style="margin-left:auto;font-size:11px;padding:1px 5px;border:1px solid #E7E6E1;border-radius:5px">⌘K</span></span>
-     <span role="img" aria-label="Anna Koski" style="width:34px;height:34px;border-radius:50%;background:#16181D;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">AK</span>`;
-  return `<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:14px 20px;background:#fff;border-bottom:1px solid #E7E6E1">
-    <span style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em"><span aria-hidden="true" style="width:22px;height:22px;border-radius:7px;background:#0F6B4F;box-shadow:inset -6px -6px 0 #D7F75B"></span>Halla</span>${tabs}</div>`;
+// ---------- site chrome ----------
+function chrome(c, subTitle) {
+  const s = c.site, page = c.page;
+  if (s === 'halla') {
+    const right = subTitle ? `<span class="muted" style="font-size:14px">/ ${esc(subTitle)}</span>` :
+      `<div class="seg" style="background:#F1F0EC">${SITES.halla.nav.map((p) => `<button class="${p === page ? 'on' : ''}" data-click="${on(() => navSite('halla', p))}">${SITES.halla.pages[p]}</button>`).join('')}</div>
+       <span style="flex:1"></span>
+       <span class="muted" style="min-height:36px;min-width:170px;padding:0 12px;display:flex;align-items:center;gap:8px;border:1px solid #E7E6E1;border-radius:10px;font-size:13px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>Search<span style="margin-left:auto;font-size:11px;padding:1px 5px;border:1px solid #E7E6E1;border-radius:5px">⌘K</span></span>
+       <span role="img" aria-label="Anna Koski" style="width:34px;height:34px;border-radius:50%;background:#16181D;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">AK</span>`;
+    return `<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:14px 20px;background:#fff;border-bottom:1px solid #E7E6E1">
+      <span style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em"><span aria-hidden="true" style="width:22px;height:22px;border-radius:7px;background:#0F6B4F;box-shadow:inset -6px -6px 0 #D7F75B"></span>Halla</span>${right}</div>`;
+  }
+  if (s === 'city') {
+    return `<div style="background:#12306B;color:#fff;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 24px">
+        <svg aria-hidden="true" width="26" height="30" viewBox="0 0 26 30"><path d="M1 1h24v14c0 7-6 12-12 14C7 27 1 22 1 15z" fill="#fff"/><path d="M5 18l4-6 4 4 3-5 5 7z" fill="#12306B"/><circle cx="18" cy="7" r="2.5" fill="#FFD23F"/></svg>
+        <span style="font-weight:700;font-size:18px">City of Kaarna</span><span style="flex:1"></span>
+        <span style="font-size:13px;display:flex;gap:12px"><strong>EN</strong><span>FI</span><span>SV</span></span>
+        <span style="font-size:13px;padding-left:16px;border-left:1px solid rgba(255,255,255,.4)">Anna Koski · Log out</span></div>
+      <div style="display:flex;gap:28px;flex-wrap:wrap;padding:0 24px;border-bottom:1px solid #C9D1E2;background:#fff">
+        ${SITES.city.nav.map((p) => `<button data-click="${on(() => navSite('city', p))}" style="min-height:48px;font-size:15px;font-weight:600;color:${p === page ? '#12306B' : '#4A5468'};border-bottom:3px solid ${p === page ? '#12306B' : 'transparent'}">${SITES.city.pages[p]}</button>`).join('')}
+      </div>`;
+  }
+  const items = S.cart.length;
+  return `<div style="background:#1C1917;color:#FAF7F2;font-size:12px;text-align:center;padding:7px">Free delivery over €150 · Winter sale ends Sunday</div>
+    <div style="display:flex;align-items:center;gap:28px;flex-wrap:wrap;padding:16px 24px;background:#FAF7F2;border-bottom:1px solid #E7E0D6">
+      <span style="font-weight:600;font-size:18px;letter-spacing:.28em">NORRVIK</span>
+      ${SITES.shop.nav.map((p) => `<button data-click="${on(() => navSite('shop', p))}" style="min-height:40px;font-size:14px;${p === page ? 'font-weight:600;text-decoration:underline;text-underline-offset:6px' : 'color:#57534E'}">${p === 'cart' ? 'Cart (' + items + ')' : SITES.shop.pages[p]}</button>`).join('')}
+    </div>`;
 }
 
-function overview() {
-  const kpis = [['Open', '€8,385', '8 invoices', 'color:#5F636A'], ['Overdue', '6', '€8,385 waiting', 'color:#B42318;font-weight:500'], ['Paid in December', '€24,910', '+12% vs November', 'color:#0F6B4F;font-weight:500'], ['Days to get paid', '18', '3 faster than last quarter', 'color:#0F6B4F;font-weight:500']];
+// ---------- Halla pages ----------
+function hallaOverview(c) {
+  const kpis = [['Open', '€8,385', '8 invoices', 'color:#5F636A', ''], ['Overdue', '6', '€8,385 waiting', 'color:#B42318;font-weight:500', 'overdue'], ['Paid in December', '€24,910', '+12% vs November', 'color:#0F6B4F;font-weight:500', ''], ['Days to get paid', '18', '3 faster than last quarter', 'color:#0F6B4F;font-weight:500', '']];
   const bars = [12, 15, 11, 18, 16, 21, 19, 24, 22, 26, 23, 29];
   const act = [['Koski Oy paid INV-2044', '2h'], ['Reminder sent to Tuuli Oy', '5h'], ['Ranta Labs viewed INV-2017', 'Yesterday'], ['Lumi Oy joined', 'Mon']];
   return `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
       <div style="display:flex;flex-direction:column;gap:6px"><h1 class="p">Good morning, Anna</h1><p class="muted" style="margin:0;font-size:15px">Here’s where December stands.</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button data-click="${on(() => navSite('invoices'))}" style="min-height:40px;padding:0 16px;border:1px solid #E7E6E1;border-radius:10px;background:#fff;font-size:14px;font-weight:500">View overdue</button>
-        <button data-click="${on(() => navSite('signup'))}" style="min-height:40px;padding:0 16px;border-radius:10px;background:#0F6B4F;color:#fff;font-size:14px;font-weight:500">+ New customer</button>
+        <button data-click="${on(() => navSite('halla', 'invoices'))}" style="min-height:40px;padding:0 16px;border:1px solid #E7E6E1;border-radius:10px;background:#fff;font-size:14px;font-weight:500">View overdue</button>
+        <button data-click="${on(() => navSite('halla', 'signup'))}" style="min-height:40px;padding:0 16px;border-radius:10px;background:#0F6B4F;color:#fff;font-size:14px;font-weight:500">+ New customer</button>
       </div></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
-      ${kpis.map((k) => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px"><span class="muted" style="font-size:13px">${k[0]}</span><span style="font-size:28px;font-weight:600;letter-spacing:-.03em">${k[1]}</span><span style="font-size:13px;${k[3]}">${k[2]}</span></div>`).join('')}
+      ${kpis.map((k) => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px"><span class="muted" style="font-size:13px;display:flex;align-items:center">${k[0]}${k[4] ? pin(c, k[4]) : ''}</span><span style="font-size:28px;font-weight:600;letter-spacing:-.03em">${k[1]}</span><span style="font-size:13px;${k[3]}">${k[2]}</span></div>`).join('')}
     </div>
     <div style="display:flex;gap:12px;flex-wrap:wrap">
       <div class="card" style="flex:2 1 380px;padding:20px;display:flex;flex-direction:column;gap:16px">
@@ -287,21 +420,20 @@ function overview() {
         ${act.map((a) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #F1F0EC;font-size:14px"><span>${a[0]}</span><span class="muted" style="white-space:nowrap;font-size:13px">${a[1]}</span></div>`).join('')}
       </div></div>`;
 }
-
-function invoices() {
+function hallaInvoices(c) {
   const active = S.filt.invoices;
   const rows = INV.filter((r) => active === 'All' || r[4] === active);
   return `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><h1 class="p">Invoices</h1>
       <div class="seg">${['All', 'Overdue', 'Open', 'Paid'].map((f) => `<button class="${f === active ? 'on' : ''}" data-click="${on(() => push([{ k: 'act', t: 'filtered ' + f }], { filt: Object.assign({}, S.filt, { invoices: f }) }))}">${f}</button>`).join('')}</div></div>
     <div class="card" style="overflow-x:auto"><div style="min-width:620px">
       <div class="srow muted" style="padding:14px 20px;font-size:12px;border-bottom:1px solid #E7E6E1"><span>Invoice</span><span>Customer</span><span>Due</span><span>Amount</span><span>Status</span></div>
-      ${rows.map((r) => `<button class="srow" data-click="${on((e) => { if (e.detail > 1) return; push([{ k: 'act', t: 'opened ' + r[0] }]); })}" style="width:100%;min-height:54px;padding:0 20px;border-bottom:1px solid #F1F0EC;font-size:14px">
-        <span style="font-weight:500">${r[0]}</span><span>${esc(r[1])}</span><span class="muted">${r[2]}</span><span style="font-variant-numeric:tabular-nums">${r[3]}</span>
-        <span><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;${BADGE[r[4]]}">${r[4]}</span></span></button>`).join('')}
+      ${rows.map((r) => `<div class="srow" style="min-height:54px;padding:0 20px;border-bottom:1px solid #F1F0EC;font-size:14px">
+        <span style="display:flex;align-items:center"><button data-click="${on((e) => { if (e.detail > 1) return; push([{ k: 'act', t: 'opened ' + r[0] }]); })}" style="min-height:40px;font-weight:500">${r[0]}</button>${pin(c, r[0])}</span>
+        <span>${esc(r[1])}</span><span class="muted">${r[2]}</span><span style="font-variant-numeric:tabular-nums">${r[3]}</span>
+        <span><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;${BADGE[r[4]]}">${r[4]}</span></span></div>`).join('')}
     </div></div>`;
 }
-
-function plans() {
+function hallaPlans() {
   const list = [['Starter', '€9', '/ month', 'One user, up to 20 invoices a month.', false], ['Team', '€29', '/ month', 'Five users, unlimited invoices, automatic reminders.', true], ['Business', 'Custom', '', 'Unlimited users, API access, priority support.', false]];
   return `<div style="display:flex;flex-direction:column;gap:6px"><h1 class="p">Plans</h1><p class="muted" style="margin:0;font-size:15px">You’re on Team. Change any time, billed monthly.</p></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
@@ -309,92 +441,185 @@ function plans() {
       <span style="font-size:15px;font-weight:600">${n}</span>
       <span style="font-size:38px;font-weight:600;letter-spacing:-.03em">${price}<span style="font-size:14px;font-weight:400;opacity:.7"> ${per}</span></span>
       <span style="font-size:14px;line-height:1.45;opacity:.8">${d}</span>
-      <button data-click="${on(() => navSite('signup', { plan: n }))}" style="margin-top:auto;min-height:44px;border-radius:10px;font-size:14px;font-weight:500;text-align:center;${hot ? 'background:#D7F75B;color:#16181D' : 'border:1px solid #D9D8D2;background:#fff'}">${hot ? 'Current plan' : 'Use for new customer'}</button></div>`).join('')}
+      <button data-click="${on(() => navSite('halla', 'signup', { plan: n }))}" style="margin-top:auto;min-height:44px;border-radius:10px;font-size:14px;font-weight:500;text-align:center;${hot ? 'background:#D7F75B;color:#16181D' : 'border:1px solid #D9D8D2;background:#fff'}">${hot ? 'Current plan' : 'Use for new customer'}</button></div>`).join('')}
     </div>`;
 }
-
-function signup(f) {
-  const field = (key, label, ph) => `<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">${label}
-      <input data-input="${on((v) => setField(key, v))}" value="${esc(f[key] || '')}" placeholder="${ph}" style="height:44px;padding:0 12px;border:1px solid #D9D8D2;border-radius:10px;font-size:15px;font-weight:400"></label>`;
+function hallaSignup(c) {
   return `<div style="display:flex;flex-direction:column;gap:6px"><h1 class="p">New customer</h1><p class="muted" style="margin:0;font-size:15px">They’ll get an invite and their first invoice draft.</p></div>
     <div class="card" style="padding:24px;display:flex;flex-direction:column;gap:18px;max-width:460px">
-      ${field('company', 'Company', 'Company name')}${field('email', 'Work email', 'name@company.com')}
-      <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px"><span class="muted">Plan</span><span style="padding:4px 10px;border-radius:999px;background:#E9F6EF;color:#0F6B4F;font-weight:500">${esc(f.plan || 'Team')}</span></div>
+      ${field(c, 'company', 'Company', { ph: 'Company name' })}${field(c, 'email', 'Work email', { ph: 'name@company.com' })}
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px"><span class="muted">Plan</span><span style="padding:4px 10px;border-radius:999px;background:#E9F6EF;color:#0F6B4F;font-weight:500">${esc(c.fields.plan || 'Team')}</span></div>
       <button data-click="${on(submit)}" style="min-height:44px;border-radius:10px;background:#0F6B4F;color:#fff;font-size:15px;font-weight:500;text-align:center">Create customer</button></div>`;
 }
-
-function message(f) {
-  const field = (key, label) => `<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">${label}
-      <input data-input="${on((v) => setField(key, v))}" value="${esc(f[key] || '')}" style="height:44px;padding:0 12px;border:1px solid #D9D8D2;border-radius:10px;font-size:15px;font-weight:400"></label>`;
+function hallaMessage(c) {
   return `<div style="display:flex;flex-direction:column;gap:6px"><h1 class="p">Message customer</h1><p class="muted" style="margin:0;font-size:15px">Sends from billing@halla.example</p></div>
     <div class="card" style="padding:24px;display:flex;flex-direction:column;gap:18px;max-width:620px">
-      ${field('to', 'To')}${field('ref', 'About')}
-      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Message
-        <textarea data-input="${on((v) => setField('body', v))}" rows="6" style="padding:12px;border:1px solid #D9D8D2;border-radius:10px;font:inherit;font-size:15px;font-weight:400;line-height:1.5;resize:vertical">${esc(f.body || '')}</textarea></label>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${field(c, 'to', 'To')}${field(c, 'ref', 'About')}${field(c, 'body', 'Message', { area: true })}
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
         <button data-click="${on(submit)}" style="min-height:44px;padding:0 20px;border-radius:10px;background:#0F6B4F;color:#fff;font-size:15px;font-weight:500">Send</button>
-        <span class="muted" style="display:flex;align-items:center;font-size:13px">Draft saved in this thread</span>
-      </div></div>`;
+        <span class="muted" style="font-size:13px">Draft saved in this thread</span></div></div>`;
 }
 
-function subPage() {
-  const sid = subId(), t = SUBS[sid], active = S.filt[sid];
-  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><h1 class="p">${t.heading}</h1>
-      <div class="seg">${t.filters.map((f) => `<button class="${f === active ? 'on' : ''}" data-click="${on(() => push([{ k: 'act', t: 'filtered ' + f }], { filt: Object.assign({}, S.filt, { [sid]: f }) }))}">${f}</button>`).join('')}</div></div>
-    <div class="card" style="overflow-x:auto"><div style="min-width:560px">
-      <div class="row muted" style="padding:14px 20px;font-size:12px;border-bottom:1px solid #E7E6E1">${t.cols.map((c) => `<span>${c}</span>`).join('')}</div>
-      ${t.rows.map((r) => `<button class="row" data-click="${on((e) => { if (e.detail > 1) return; push([{ k: 'act', t: 'clicked ' + r[0] }, { k: 'agent', t: t.ask(r) }], { open: true }); })}" style="width:100%;min-height:54px;padding:0 20px;border-bottom:1px solid #F1F0EC;font-size:14px">${r.map((c) => `<span>${esc(c)}</span>`).join('')}</button>`).join('')}
+// ---------- City of Kaarna (official) pages ----------
+const crumbs = (list) => `<nav aria-label="Breadcrumb" style="font-size:13px;color:#4A5468">${list.join(' <span aria-hidden="true">/</span> ')}</nav>`;
+const cityH1 = (t, sub) => `<div style="display:flex;flex-direction:column;gap:8px"><h1 style="margin:0;font-size:34px;font-weight:700;letter-spacing:-.01em;color:#12306B">${t}</h1>${sub ? `<p style="margin:0;font-size:16px;color:#3B4458">${sub}</p>` : ''}</div>`;
+function cityServices() {
+  const list = [['permit', 'Building permit', 'New buildings, extensions, and saunas over 15 m².'], [null, 'Parking permit', 'Resident parking in zones A–D.'], [null, 'Daycare place', 'Apply at least four months before the start date.'], [null, 'Waste collection', 'Change your bin size or collection days.']];
+  return `${crumbs(['Home', 'Services'])}${cityH1('Services', 'Apply for things, report issues and follow your cases with the city.')}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
+      ${list.map(([go, t, d]) => `<div style="padding:20px;border:1px solid #C9D1E2;border-radius:4px;background:#fff;display:flex;flex-direction:column;gap:10px;min-height:170px">
+        <strong style="font-size:18px;color:#12306B">${t}</strong><span style="font-size:15px;line-height:1.5;color:#3B4458">${d}</span>
+        <button data-click="${on(go ? () => navSite('city', go) : () => push([{ k: 'act', t: 'opened ' + t + ' (not in this demo)' }]))}" style="margin-top:auto;align-self:flex-start;min-height:40px;padding:0 16px;border-radius:4px;font-size:15px;font-weight:600;${go ? 'background:#12306B;color:#fff' : 'border:2px solid #12306B;color:#12306B'}">Start</button></div>`).join('')}
+    </div>`;
+}
+function cityPermit(c) {
+  const step = (n, t, active) => `<span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:${active ? '#12306B' : '#5B6478'}"><span style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;${active ? 'background:#12306B;color:#fff' : 'border:2px solid #A6AFC2'}">${n}</span>${t}</span>`;
+  return `${crumbs(['Home', 'Services', 'Building permit'])}${cityH1('Apply for a building permit')}
+    <div style="display:flex;gap:24px;flex-wrap:wrap">${step(1, 'Project', true)}${step(2, 'Attachments')}${step(3, 'Review and send')}</div>
+    <div style="padding:24px;border:1px solid #C9D1E2;border-radius:4px;background:#fff;display:flex;flex-direction:column;gap:18px;max-width:640px">
+      ${field(c, 'property', 'Property ID', { ph: 'e.g. KA-000-0-00' })}${field(c, 'project', 'What are you building?')}${field(c, 'area', 'Floor area, m²')}${field(c, 'desc', 'Describe the project', { area: true })}
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <button data-click="${on(submit)}" style="min-height:44px;padding:0 20px;border-radius:4px;background:#12306B;color:#fff;font-size:15px;font-weight:600">Save and continue</button>
+        <button data-click="${on(() => push([{ k: 'act', t: 'saved permit draft' }]))}" style="min-height:44px;padding:0 20px;border-radius:4px;border:2px solid #12306B;color:#12306B;font-size:15px;font-weight:600">Save draft</button></div></div>`;
+}
+function cityMine() {
+  return `${crumbs(['Home', 'My applications'])}${cityH1('My applications')}
+    <div style="border:1px solid #C9D1E2;border-radius:4px;background:#fff;overflow-x:auto"><div style="min-width:560px">
+      <div class="row" style="padding:12px 20px;font-size:13px;font-weight:600;color:#3B4458;border-bottom:2px solid #12306B"><span>Case</span><span>Subject</span><span>Sent</span><span>Status</span></div>
+      ${APPS.map((a) => `<div class="row" style="min-height:52px;padding:0 20px;border-bottom:1px solid #E3E7EF;font-size:15px"><span style="font-weight:600;color:#12306B">${a[0]}</span><span>${a[1]}</span><span>${a[2]}</span><span><span style="display:inline-block;padding:3px 10px;border-radius:4px;font-size:13px;font-weight:600;${BADGE[a[3]]}">${a[3]}</span></span></div>`).join('')}
     </div></div>`;
 }
 
-function stage(kind, page) {
-  if (kind === 'chat') {
-    const id = S.sel;
-    const has = S.rems.find((r) => r.t === REM_FROM[id].t);
-    const spawn = () => has ? goTo(has.id)() : push([{ k: 'agent', t: 'Made a reminder from this chat. It opens a message page, partly filled.' }], { rems: S.rems.concat([mkRem(id)]) });
+// ---------- Norrvik (web shop) pages ----------
+const art = (tone, h) => `<div aria-hidden="true" style="height:${h}px;border-radius:12px;background:${tone};position:relative;overflow:hidden"><svg viewBox="0 0 100 60" preserveAspectRatio="none" style="position:absolute;inset:auto 0 0 0;width:100%;height:45%"><path d="M0 60 L28 22 L44 40 L64 12 L100 60 Z" fill="rgba(255,255,255,.14)"/></svg></div>`;
+function shopHome() {
+  return `<div style="padding:28px;border-radius:16px;background:#C2410C;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;letter-spacing:.12em;text-transform:uppercase">Winter sale</span><strong style="font-size:30px;font-weight:600;letter-spacing:-.02em">Jackets 20% off until Sunday</strong></div>
+      <button data-click="${on(() => navSite('shop', 'product'))}" style="min-height:44px;padding:0 20px;border-radius:999px;background:#fff;color:#1C1917;font-size:15px;font-weight:600">Shop jackets</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px">
+      ${Object.keys(PRODUCTS).map((k) => { const p = PRODUCTS[k]; return `<div style="display:flex;flex-direction:column;gap:10px">${art(p.tone, 200)}
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:15px"><strong style="font-weight:500">${p.n}</strong><span>${euro(p.p)}${p.was ? ` <s style="color:#78716C">${euro(p.was)}</s>` : ''}</span></div>
+        <button data-click="${on(k === 'jacket' ? () => navSite('shop', 'product') : () => push([{ k: 'act', t: 'added ' + p.n + ' to cart' }], { cart: S.cart.concat([{ p: k, size: 'One size' }]) }))}" style="min-height:40px;border:1px solid #1C1917;border-radius:999px;font-size:14px;text-align:center">${k === 'jacket' ? 'Choose size' : 'Add to cart'}</button></div>`; }).join('')}
+    </div>`;
+}
+function shopProduct(c) {
+  const p = PRODUCTS.jacket;
+  return `<div style="display:flex;gap:28px;flex-wrap:wrap">
+    <div style="flex:1 1 320px">${art(p.tone, 380)}</div>
+    <div style="flex:1 1 300px;display:flex;flex-direction:column;gap:16px">
+      <span style="font-size:13px;color:#57534E">Jackets · Moss</span>
+      <h1 style="margin:0;font-size:34px;font-weight:600;letter-spacing:-.02em">${p.n}</h1>
+      <span style="font-size:22px">${euro(p.p)} <s style="color:#78716C;font-size:16px">${euro(p.was)}</s></span>
+      <span style="display:flex;align-items:center;font-size:14px;font-weight:500">Size${pin(c, 'size')}</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${['S', 'M', 'L', 'XL'].map((z) => `<button data-click="${on(() => push([{ k: 'act', t: 'picked size ' + z }], { size: z }))}" aria-pressed="${S.size === z}" style="width:56px;min-height:44px;border-radius:10px;text-align:center;font-size:15px;${S.size === z ? 'background:#1C1917;color:#fff' : 'border:1px solid #D6D3D1;background:#fff'}">${z}</button>`).join('')}</div>
+      <button data-click="${on(() => push([{ k: 'act', t: 'added Trail jacket, ' + S.size + ', to cart' }], { cart: S.cart.concat([{ p: 'jacket', size: S.size }]) }))}" style="min-height:48px;border-radius:999px;background:#C2410C;color:#fff;font-size:15px;font-weight:600;text-align:center">Add to cart</button>
+      <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.7;color:#44403C"><li>Waterproof shell, taped seams</li><li>Recycled nylon</li><li>Free returns within 30 days</li></ul>
+    </div></div>`;
+}
+function shopCart(c) {
+  const total = S.cart.reduce((a, i) => a + PRODUCTS[i.p].p, 0);
+  return `<h1 style="margin:0;font-size:34px;font-weight:600;letter-spacing:-.02em">Cart</h1>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:2 1 320px;display:flex;flex-direction:column;gap:12px">
+        ${S.cart.length ? S.cart.map((i) => `<div style="display:flex;gap:14px;align-items:center;padding:12px;border-radius:12px;background:#fff;border:1px solid #E7E0D6"><div style="width:64px">${art(PRODUCTS[i.p].tone, 64)}</div><div style="flex:1;display:flex;flex-direction:column;gap:2px"><strong style="font-weight:500">${PRODUCTS[i.p].n}</strong><span style="font-size:13px;color:#57534E">${esc(i.size)}</span></div><span>${euro(PRODUCTS[i.p].p)}</span></div>`).join('') : '<p style="margin:0;color:#57534E">Your cart is empty.</p>'}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;font-size:17px"><span style="display:flex;align-items:center">Total${pin(c, 'total')}</span><strong>${euro(total)}</strong></div>
+      </div>
+      <div style="flex:1 1 280px;padding:20px;border-radius:16px;background:#fff;border:1px solid #E7E0D6;display:flex;flex-direction:column;gap:16px">
+        <strong style="font-size:16px;font-weight:600">Delivery</strong>
+        ${field(c, 'name', 'Full name')}${field(c, 'address', 'Address', { ph: 'Street, postcode, city' })}
+        <button data-click="${on(submit)}" style="min-height:48px;border-radius:999px;background:#C2410C;color:#fff;font-size:15px;font-weight:600;text-align:center">Pay ${euro(total)}</button>
+      </div></div>`;
+}
+
+const PAGES = {
+  halla: { overview: hallaOverview, invoices: hallaInvoices, plans: hallaPlans, signup: hallaSignup, message: hallaMessage },
+  city: { services: cityServices, permit: cityPermit, mine: cityMine },
+  shop: { shop: shopHome, product: shopProduct, cart: shopCart }
+};
+
+// A site's own helper: opens with each page, can be shrunk to its avatar.
+function greeter(c) {
+  const s = SITES[c.site], tip = TIPS[c.site][c.page] || { t: 'Need a hand with this page?' };
+  if (S.greet[c.site] === 'min') return `<button data-click="${on(() => set({ greet: Object.assign({}, S.greet, { [c.site]: 'open' }), fx: { greet: true } }))}" aria-label="Open ${s.helper}" style="position:absolute;left:16px;bottom:16px;z-index:4;border-radius:50%;box-shadow:0 4px 12px rgba(0,0,0,.18)">${av(s.color, 40)}</button>`;
+  const talk = () => { S.talkTo = c.site; set({ open: true }); const a = document.getElementById('ask'); if (a) a.focus(); };
+  return `<div class="${S.fx.greet ? 'greet' : ''}" role="status" style="position:absolute;left:16px;bottom:16px;z-index:4;width:320px;max-width:calc(100% - 32px);display:flex;gap:12px;align-items:flex-start;padding:14px;background:#fff;color:#1C1917;border:1px solid #E2E0DA;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.08)">
+    ${av(s.color, 34)}
+    <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0"><span style="font-size:12px;font-weight:600">${s.helper}</span><span style="font-size:14px;line-height:1.45">${esc(tip.t)}</span>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">${tip.a ? `<button data-click="${on(() => navSite(tip.go[0], tip.go[1]))}" style="min-height:32px;padding:0 12px;border-radius:8px;background:${s.color};color:#fff;font-size:13px;font-weight:500">${tip.a}</button>` : ''}<button data-click="${on(talk)}" style="min-height:32px;font-size:13px;text-decoration:underline;text-underline-offset:3px">Ask ${s.helper}</button></div></div>
+    <button data-click="${on(() => set({ greet: Object.assign({}, S.greet, { [c.site]: 'min' }) }))}" aria-label="Hide ${s.helper}" style="width:28px;height:28px;flex:none;font-size:16px;opacity:.6;text-align:center">×</button></div>`;
+}
+
+function subPage() {
+  const sid = CHAT_UI[S.sel], t = SUBS[sid], active = S.filt[sid];
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><h1 class="p">${t.heading}</h1>
+      <div class="seg">${t.filters.map((f) => `<button class="${f === active ? 'on' : ''}" data-click="${on(() => push([{ k: 'act', t: 'filtered ' + f }], { filt: Object.assign({}, S.filt, { [sid]: f }) }))}">${f}</button>`).join('')}</div></div>
+    <div class="card" style="overflow-x:auto"><div style="min-width:560px">
+      <div class="row muted" style="padding:14px 20px;font-size:12px;border-bottom:1px solid #E7E6E1">${t.cols.map((x) => `<span>${x}</span>`).join('')}</div>
+      ${t.rows.map((r) => `<button class="row" data-click="${on((e) => { if (e.detail > 1) return; push([{ k: 'act', t: 'clicked ' + r[0] }, { k: 'agent', t: t.ask(r) }], { open: true }); })}" style="width:100%;min-height:54px;padding:0 20px;border-bottom:1px solid #F1F0EC;font-size:14px">${r.map((x) => `<span>${esc(x)}</span>`).join('')}</button>`).join('')}
+    </div></div>`;
+}
+
+function stage(c) {
+  if (c.kind === 'chat') {
+    const id = S.sel, has = S.rems.find((r) => r.t === REM_FROM[id].t);
+    const spawn = () => has ? goTo(has.id)() : push([{ k: 'agent', t: 'Made a reminder from this chat. It opens the page partly filled.' }], { rems: S.rems.concat([mkRem(id)]) });
     return `<section style="flex:1;padding:40px 48px 180px;display:flex;flex-direction:column;gap:28px;max-width:760px;width:100%;margin:0 auto">
       ${CHATS[id].chat.map((m) => m.who === 'You'
         ? `<div style="align-self:flex-end;max-width:75%;padding:12px 18px;border-radius:20px;background:#F0F0F0;font-size:16px;line-height:1.5">${esc(m.text)}</div>`
-        : `<div style="display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.6"><p style="margin:0">${esc(m.text)}</p>
+        : `<div style="display:flex;gap:12px;align-items:flex-start">${av('#000', 26)}<div style="display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.6"><p style="margin:0">${esc(m.text)}</p>
             <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
-              ${m.go ? `<button data-click="${on(follow(m.go))}" style="min-height:32px;padding:0;border-bottom:1px solid #000;font-size:14px">${m.go.indexOf('site:') === 0 ? 'Go to ' + P[m.go.slice(5)] : 'Open ' + SUBS[m.go].name + ' as UI'} →</button>` : ''}
+              ${m.go ? `<button data-click="${on(follow(m.go))}" style="min-height:32px;padding:0;border-bottom:1px solid #000;font-size:14px">${m.go.site ? 'Go to ' + SITES[m.go.site].pages[m.go.page] : 'Open ' + SUBS[m.go.sub].name + ' as UI'} →</button>` : ''}
               <button data-click="${on(spawn)}" style="min-height:32px;padding:0;color:#666;font-size:14px">${has ? 'Open reminder' : '+ Reminder'}</button>
-            </div></div>`).join('')}
+            </div></div></div>`).join('')}
     </section>`;
   }
-  const isSub = kind === 'sub';
-  const fields = kind === 'site' ? S.siteFields : kind === 'kept' ? keptSel().fields : kind === 'rem' ? remSel().fields : EMPTY();
-  const body = isSub ? subPage() : page === 'overview' ? overview() : page === 'invoices' ? invoices() : page === 'plans' ? plans() : page === 'message' ? message(fields) : signup(fields);
-  const left = isSub ? 'Made by the agent · it knows this page' : kind === 'kept' ? 'Existing website · kept page' : kind === 'rem' ? 'Existing website · opened by a reminder' : 'Existing website · halla.example';
-  const right = isSub ? 'Clicks here go to the agent' : kind === 'rem' ? 'The agent filled in what it knew · you finish it' : page === 'signup' ? 'Written pages don’t join · they stay as their own thread' : '';
-  const lastAgent = isSub ? CHATS[S.sel].chat.filter((m) => m.who === 'Agent').slice(-1)[0].text : '';
-  const clip = isSub ? `<div style="display:flex;align-items:center;gap:12px;padding:6px 6px 6px 14px;border:1px solid #000;border-radius:16px;font-size:13px;max-width:760px">
-      <span class="tag" style="color:#000;flex:none">Chat</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#444">${esc(lastAgent)}</span>
-      <button data-click="${on(() => set({ chatMode: Object.assign({}, S.chatMode, { [S.sel]: 'chat' }) }))}" style="flex:none;min-height:32px;padding:0 12px;border-radius:16px;background:#000;color:#fff;font-size:12px">‹ Back to chat</button></div>` : '';
-  return `<section style="flex:1;padding:28px 40px 180px;display:flex;flex-direction:column;gap:12px">${clip}
-    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="tag">${left}</span><span class="tag" style="color:#000">${right}</span></div>
-    <div class="site" style="border:1px solid #000;border-radius:20px;overflow:hidden;background:#F6F6F3">${siteTop(kind, page)}
-      <div style="padding:32px;display:flex;flex-direction:column;gap:24px">${body}</div></div></section>`;
+  if (c.kind === 'sub') {
+    const last = CHATS[S.sel].chat.filter((m) => m.who === 'Agent').slice(-1)[0].text;
+    return `<section style="flex:1;padding:28px 40px 180px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:12px;padding:6px 6px 6px 14px;border:1px solid #000;border-radius:16px;font-size:13px;max-width:760px">
+        <span class="tag" style="color:#000;flex:none">Chat</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#444">${esc(last)}</span>
+        <button data-click="${on(() => set({ chatMode: Object.assign({}, S.chatMode, { [S.sel]: 'chat' }) }))}" style="flex:none;min-height:32px;padding:0 12px;border-radius:16px;background:#000;color:#fff;font-size:12px">‹ Back to chat</button></div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="tag">Made by your agent · it knows this page</span><span class="tag" style="color:#000">Clicks here go to the agent</span></div>
+      <div class="halla" style="border:1px solid #000;border-radius:20px;overflow:hidden">${chrome({ site: 'halla' }, CHATS[S.sel].name)}
+        <div style="padding:32px;display:flex;flex-direction:column;gap:24px">${subPage()}</div></div></section>`;
+  }
+  const s = SITES[c.site];
+  const left = s.kind + ' · ' + s.name + (c.kind === 'kept' ? ' · kept page' : c.kind === 'rem' ? ' · opened by a reminder' : '');
+  const right = c.kind === 'rem' ? 'Your agent filled in what it knew · you finish it' : FORMS[c.site].includes(c.page) ? 'Written pages don’t join · they stay as their own thread' : '';
+  const greetOpen = S.greet[c.site] !== 'min';
+  return `<section style="flex:1;padding:28px 40px 180px;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><span class="tag">${left}</span>
+      <span style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="tag" style="color:#000">${right}</span>
+      <button data-click="${on(() => set({ notesOn: !S.notesOn, noteOpen: null }))}" aria-pressed="${S.notesOn}" class="tag" style="display:flex;align-items:center;gap:6px;color:#000"><span class="pin" style="width:14px;height:14px;line-height:14px;font-size:8px;${S.notesOn ? '' : 'background:#bbb'}">1</span>Agent notes ${S.notesOn ? 'on' : 'off'}</button></span></div>
+    <div class="${c.site}" style="position:relative;border:1px solid #000;border-radius:20px;overflow:hidden">${chrome(c)}
+      <div style="padding:32px 32px ${greetOpen ? 150 : 84}px;display:flex;flex-direction:column;gap:24px">${PAGES[c.site][c.page](c)}</div>
+      ${greeter(c)}</div></section>`;
 }
 
-function bubble() {
-  if (!S.open) return `<button data-click="${on(() => set({ open: true }))}" aria-label="Open agent" style="position:absolute;right:24px;bottom:24px;width:56px;height:56px;border:1px solid #000;border-radius:50%;background:#fff;box-shadow:4px 4px 0 #000;display:flex;align-items:center;justify-content:center"><span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#000"></span></button>`;
+// ---------- the bubble: your agent plus the current site's helper ----------
+function bubble(c) {
+  if (!S.open) return `<button data-click="${on(() => set({ open: true }))}" aria-label="Open assistants" style="position:absolute;right:24px;bottom:24px;border-radius:50%;box-shadow:4px 4px 0 #000;border:1px solid #000;background:#fff;width:56px;height:56px;display:flex;align-items:center;justify-content:center">${av('#000', 30)}</button>`;
+  const talk = talkingTo();
+  const chip = (who, name, color) => `<button data-click="${on(() => set({ talkTo: who }))}" aria-pressed="${talk === who}" style="display:flex;align-items:center;gap:6px;min-height:28px;padding:0 10px 0 3px;border-radius:14px;font-size:12px;border:1px solid ${talk === who ? '#000' : 'transparent'};${talk === who ? 'font-weight:600' : 'color:#555'}">${av(color, 22)}${name}</button>`;
+  const chips = chip('agent', 'Your agent', '#000') + (c.site ? chip(c.site, SITES[c.site].helper, SITES[c.site].color) : '');
   const last = S.logOpen ? S.log.slice() : S.log.slice(-3), fades = ['.18', '.45', '1'];
   const lines = last.map((e, i) => {
-    const look = e.k === 'act' ? 'font-size:12px' : e.k === 'agent' ? 'font-size:14px;font-style:italic' : 'font-size:14px';
-    return `<p style="margin:0;line-height:1.35;opacity:${S.logOpen ? 1 : fades[i + 3 - last.length]};${look}">${e.k === 'act' ? '◦ you ' : ''}${esc(e.t)}</p>`;
+    const look = e.k === 'act' ? 'font-size:12px' : e.k === 'you' ? 'font-size:14px' : 'font-size:14px;font-style:italic';
+    const pre = e.k === 'act' ? '◦ you ' : e.k === 'site' ? `<span aria-hidden="true" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${SITES[e.who].color};margin-right:6px"></span>` : '';
+    return `<p style="margin:0;line-height:1.35;opacity:${S.logOpen ? 1 : fades[i + 3 - last.length]};${look}">${pre}${esc(e.t)}</p>`;
   }).join('');
-  const chip = S.shot ? `<div style="align-self:flex-start;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 6px;border:1px solid #000;border-radius:8px;font-size:12px"><span aria-hidden="true" style="width:28px;height:20px;border:1px solid #000;border-radius:3px;background:repeating-linear-gradient(0deg,#fff 0 3px,#ddd 3px 4px)"></span>${esc(S.shot)}<button data-click="${on(() => set({ shot: null }))}" aria-label="Remove screenshot" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center">×</button></div>` : '';
+  const shotChip = S.shot ? `<div style="align-self:flex-start;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 6px;border:1px solid #000;border-radius:8px;font-size:12px"><span aria-hidden="true" style="width:28px;height:20px;border:1px solid #000;border-radius:3px;background:repeating-linear-gradient(0deg,#fff 0 3px,#ddd 3px 4px)"></span>${esc(S.shot)}<button data-click="${on(() => set({ shot: null }))}" aria-label="Remove screenshot" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center">×</button></div>` : '';
   const shoot = () => { S.fx.flash = true; push([{ k: 'act', t: 'captured ' + curName() }], { shot: curName().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '') + '.png' }); };
-  return `<aside aria-label="Agent" style="position:absolute;right:24px;bottom:24px;width:320px;max-width:calc(100% - 32px);background:#fff;border:1px solid #000;border-radius:20px;box-shadow:4px 4px 0 #000;padding:14px 14px 12px 18px;display:flex;flex-direction:column;gap:10px;z-index:7">
-    <div style="display:flex;flex-direction:column;gap:4px;padding-right:28px;position:relative;${S.logOpen ? 'max-height:260px;overflow:auto' : ''}">${lines}
-      <button data-click="${on(() => set({ logOpen: !S.logOpen }))}" aria-expanded="${S.logOpen}" class="tag" style="align-self:flex-start;min-height:24px">${S.logOpen ? 'Less' : 'History · ' + S.log.length}</button>
-      <button data-click="${on(() => set({ open: false }))}" aria-label="Minimise agent" style="position:absolute;top:-6px;right:-4px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:16px">–</button></div>
-    ${chip}
+  return `<aside aria-label="Assistants" style="position:absolute;right:24px;bottom:24px;width:330px;max-width:calc(100% - 32px);background:#fff;border:1px solid #000;border-radius:20px;box-shadow:4px 4px 0 #000;padding:10px 12px 12px 14px;display:flex;flex-direction:column;gap:10px;z-index:7">
+    <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${chips}<span style="flex:1"></span>
+      <button data-click="${on(() => set({ open: false }))}" aria-label="Minimise assistants" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:16px">–</button></div>
+    <div style="display:flex;flex-direction:column;gap:4px;${S.logOpen ? 'max-height:240px;overflow:auto' : ''}">${lines}
+      <button data-click="${on(() => set({ logOpen: !S.logOpen }))}" aria-expanded="${S.logOpen}" class="tag" style="align-self:flex-start;min-height:24px">${S.logOpen ? 'Less' : 'History · ' + S.log.length}</button></div>
+    ${shotChip}
     <div style="display:flex;align-items:center;gap:8px">
       <button data-click="${on(shoot)}" aria-label="Screenshot this view" style="width:34px;height:34px;border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 5V2h3M12 2h3v3M15 11v3h-3M4 14H1v-3"/><circle cx="8" cy="8" r="2.2"/></svg></button>
-      <label for="ask" class="sr">Ask the agent</label>
-      <input id="ask" data-input="${on((v) => { S.draft = v; })}" data-enter="${on(send)}" value="${esc(S.draft)}" placeholder="Ask, go, remind…" style="flex:1;min-width:0;height:34px;border:0;border-bottom:1px solid #000;font-size:14px;background:transparent;color:#000">
+      <label for="ask" class="sr">Message ${talk === 'agent' ? 'your agent' : SITES[talk].helper}</label>
+      <input id="ask" data-input="${on((v) => { S.draft = v; })}" data-enter="${on(send)}" value="${esc(S.draft)}" placeholder="${talk === 'agent' ? 'Ask, go, remind…' : 'Ask ' + SITES[talk].helper + '…'}" style="flex:1;min-width:0;height:34px;border:0;border-bottom:1px solid #000;font-size:14px;background:transparent;color:#000">
       <button data-click="${on(send)}" aria-label="Send" style="width:34px;height:34px;border-radius:50%;background:#000;color:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></button>
     </div></aside>`;
 }
@@ -409,22 +634,23 @@ function pointPill() {
 }
 
 function render() {
-  H = {}; hn = 0;
-  const kind = kindOf(), page = pageOf(kind);
+  H = {}; hn = 0; pn = 0;
+  if (S.closed.includes(S.sel)) S.sel = Object.keys(SITES).map((s) => 'site:' + s).find(shown) || 'churn';
+  const c = ctx();
   const focusId = document.activeElement && document.activeElement.id;
   document.getElementById('app').innerHTML = `<div style="min-height:100vh;display:flex;flex-wrap:wrap;background:#fff">
     ${nav()}
     <main class="${S.fx.reveal ? 'reveal' : ''}" style="flex:999 1 560px;min-width:0;position:relative;display:flex;flex-direction:column;overflow:hidden">
-      ${header(kind, page)}
+      ${header(c)}
       <div data-dbl="${on(onPoint)}" style="flex:1;position:relative;display:flex;flex-direction:column;background:#fff">
         <div aria-hidden="true" class="${S.fx.flash ? 'flash' : ''}" style="position:absolute;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:5;outline:3px solid #000;outline-offset:-12px"></div>
-        ${pointPill()}${stage(kind, page)}
+        ${pointPill()}${stage(c)}
       </div>
-      ${bubble()}
+      ${bubble(c)}
     </main></div>`;
   S.fx = {};
   const again = S.point && document.getElementById('here') ? document.getElementById('here') : focusId && document.getElementById(focusId);
-  if (again) { again.focus(); if (again.setSelectionRange) again.setSelectionRange(again.value.length, again.value.length); }
+  if (again) { again.focus(); if (again.setSelectionRange) try { again.setSelectionRange(again.value.length, again.value.length); } catch (e) {} }
 }
 
 const app = document.getElementById('app');
@@ -436,7 +662,7 @@ app.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && el.dataset.enter && H[el.dataset.enter]) H[el.dataset.enter]();
   if (e.key === 'Escape' && el.dataset.esc && H[el.dataset.esc]) H[el.dataset.esc]();
 });
-S.fx = { nav: true };
+S.fx = { nav: true, greet: true };
 render();
 </script>
 </body>
