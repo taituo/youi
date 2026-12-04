@@ -19,12 +19,25 @@ A chat app with a sidebar like ChatGPT, Claude or Grok, where some of the thread
 - **Reminders come from chats, not clocks.** A reminder opens the right page with what the agent already knew filled in, and you finish it.
 - **Small tools.** Send a screenshot to the agent, double-click anything to ask about it, or fold the menu into a pill.
 
+## Concept sketches
+
+| | |
+|---|---|
+| ![youi at a glance](docs/concept/s1-glance.png) | ![Same page, two worlds](docs/concept/s2-detect.png) |
+| **At a glance.** Sites and chats are threads, the site keeps its own look, and one agent is always there. | **Same page, two worlds.** Every page opens normally. If the site offers an agent card or WebMCP tools, your helper steps in. |
+| ![Your helper travels with you](docs/concept/s3-travels.png) | ![Plain, agentic, stateful](docs/concept/s4-levels.png) |
+| **Your helper travels with you.** One helper in your colour on every site that supports it. Sites lend it tools; they don't send their own character. | **Plain, agentic, stateful.** Every site works, and sites that offer more work better. |
+| ![Extension first, own browser later](docs/concept/s5-shape.png) | ![It peeks out, you pick the edge](docs/concept/s6-peek.png) |
+| **Extension first.** A browser extension can ship now. An own browser, where threads replace tabs, can come later. | **You pick the edge.** On an agentic site the helper peeks out from the left, right or bottom. The top is hard because it competes with the site's own header. |
+
 ## Related work
 
 - **Intent over commands.** Jakob Nielsen calls AI the third UI paradigm: *intent-based outcome specification*. You say what outcome you want, not how to get there. youi keeps the GUI and puts intent next to it. [NN/g](https://www.nngroup.com/articles/ai-paradigm/)
 - **Generative UI.** Google Research found that, leaving speed aside, people strongly prefer UIs generated per prompt over plain text answers. youi's sub UIs are a narrow version of this: they are generated inside an existing product. [Blog](https://research.google/blog/generative-ui-a-rich-custom-visual-interactive-user-experience-for-any-prompt/) · [Paper](https://arxiv.org/abs/2604.09577)
 - **A2UI.** Google's open format for agents to send UI as declarative JSON, rendered from a client-side catalog of trusted components. It's a natural format for the agent-made pages. [Announcement](https://developers.googleblog.com/introducing-a2ui-an-open-project-for-agent-driven-interfaces/) · [Repo](https://github.com/google/A2UI)
 - **AG-UI.** An open, event-based protocol for streaming an agent's text, tool calls and state changes to a frontend. It fits the always-present agent and the click tracking. [Repo](https://github.com/ag-ui-protocol/ag-ui)
+- **WebMCP.** A proposed web API for pages to offer agent-specific paths through their own UI. It's in an early experiment in Chrome. [Explainer](https://github.com/webmachinelearning/webmcp)
+- **A2A agent card.** A JSON file at `/.well-known/agent-card.json` that describes an agent's skills and endpoints, so a browser can tell whether a site is agentic. [A2A](https://a2a-protocol.org/)
 - **Malleable software.** Ink & Switch on tools that users can reshape with little friction. A meta UI over existing sites is one way to get there without rewriting the sites. [Essay](https://www.inkandswitch.com/essay/malleable-software/)
 
 ## Status
