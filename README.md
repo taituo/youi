@@ -6,7 +6,7 @@ Concepting chats and UIs as one thing.
 
 ## The idea
 
-A chat app with a sidebar like ChatGPT, Claude or Grok, where some of the threads are real UIs.
+A chat app with a sidebar like ChatGPT, Claude or Grok, where some of the threads are real UIs. Chat and portal merge into one **UI bot**: you ask, and the answer is a page.
 
 - **Any website can be a thread.** The demo has three typical kinds of site: a SaaS portal (Halla), an official city services site (Kaarna) and a web shop (Norrvik). Each keeps its own look.
 - **More than one assistant.** Your own agent sees every thread. Each site also has its own helper that only knows that site. Both show in the bubble as avatars, and you choose which one you're talking to.
@@ -19,7 +19,21 @@ A chat app with a sidebar like ChatGPT, Claude or Grok, where some of the thread
 - **Reminders come from chats, not clocks.** A reminder opens the right page with what the agent already knew filled in, and you finish it.
 - **Small tools.** Send a screenshot to the agent, double-click anything to ask about it, or fold the menu into a pill.
 
-## Concept sketches
+## The core idea
+
+**Chat + portal = UI bot.** When you ask something, the answer isn't a wall of text. It's the page, built by the agent from the site's own parts, with your question kept as a strip on top.
+
+![Chat + portal = UI bot](docs/concept/c1-idea.png)
+
+**How it lands.** The site opens normally and works fully without AI. AI is offered like a cookie notice: *"This site uses AI to help you."* Accept it, and the site becomes a thread next to your chats and the bot can build pages for you. Say no thanks, and nothing changes.
+
+![How it lands](docs/concept/c2-lands.png)
+
+**The agent-made base.** The site brings its parts: components, data and tools. The bot puts them together for what you asked, so the page looks like the site, and clicks on it go back to the bot.
+
+![The agent-made base](docs/concept/c3-base.png)
+
+## More sketches
 
 | | |
 |---|---|
