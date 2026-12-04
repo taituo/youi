@@ -1,0 +1,203 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;src:url(../assets/fonts/inter-latin-300-normal.woff2) format("woff2");font-weight:300}
+@font-face{font-family:Inter;src:url(../assets/fonts/inter-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Inter;src:url(../assets/fonts/inter-latin-600-normal.woff2) format("woff2");font-weight:600}
+body{margin:0;background:#ccc;display:flex;flex-direction:column;gap:20px;padding:20px}
+svg{display:block}
+</style>
+<script src="../assets/js/rough.js"></script>
+</head>
+<body>
+<script>
+// Car-design style: white paper, black fineliner with overshooting strokes, light construction lines, grey marker.
+const NS = 'http://www.w3.org/2000/svg';
+const INK = '#111', GUIDE = '#CFCFCF', MARK = '#E9E9E9', MARK2 = '#D8D8D8', GREY = '#6A6A6A';
+let seed = 3, r = 11;
+const rand = () => (r = (r * 16807) % 2147483647) / 2147483647;
+
+function sheet(id, n, title, sub) {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.id = id; svg.setAttribute('width', 1200); svg.setAttribute('height', 760); svg.setAttribute('viewBox', '0 0 1200 760');
+  document.body.appendChild(svg);
+  const bg = document.createElementNS(NS, 'rect'); bg.setAttribute('width', 1200); bg.setAttribute('height', 760); bg.setAttribute('fill', '#fff'); svg.appendChild(bg);
+  const s = { svg, rc: rough.svg(svg) };
+  text(s, 60, 58, n ? 'YOUI · CONCEPT ' + String(n).padStart(2, '0') : 'YOUI · THE CORE IDEA', { size: 11, weight: 600, ls: 2.4, color: GREY });
+  text(s, 58, 100, title, { size: 38, weight: 300, ls: -0.6 });
+  if (sub) text(s, 60, 128, sub, { size: 15, color: GREY });
+  return s;
+}
+const add = (s, n) => (s.svg.appendChild(n), n);
+function text(s, x, y, str, { size = 14, weight = 400, color = INK, anchor = 'start', ls = 0, lh = 1.4, italic = false, upper = false } = {}) {
+  const t = document.createElementNS(NS, 'text');
+  t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('fill', color); t.setAttribute('font-family', 'Inter');
+  t.setAttribute('font-size', size); t.setAttribute('font-weight', weight); t.setAttribute('text-anchor', anchor); t.setAttribute('letter-spacing', ls);
+  if (italic) t.setAttribute('font-style', 'italic');
+  String(upper ? str.toUpperCase() : str).split('\n').forEach((ln, i) => {
+    const sp = document.createElementNS(NS, 'tspan'); sp.setAttribute('x', x); sp.setAttribute('dy', i ? size * lh : 0); sp.textContent = ln; t.appendChild(sp);
+  });
+  return add(s, t);
+}
+function ink(s, x1, y1, x2, y2, { w = 1.5, color = INK, over = 9, rough = 0.3, dash } = {}) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+  const a = over * (0.3 + rand()), b = over * (0.3 + rand());
+  const o = { roughness: rough, bowing: 0.8, strokeWidth: w, stroke: color, seed: seed++ };
+  if (dash) { o.strokeLineDash = dash; o.disableMultiStroke = true; }
+  add(s, s.rc.line(x1 - ux * a, y1 - uy * a, x2 + ux * b, y2 + uy * b, o));
+}
+const guide = (s, x1, y1, x2, y2) => ink(s, x1, y1, x2, y2, { w: 0.8, color: GUIDE, over: 0, rough: 0.2 });
+function poly(s, pts, fill, opacity = 1) {
+  const p = document.createElementNS(NS, 'polygon');
+  p.setAttribute('points', pts.map((q) => q.join(',')).join(' ')); p.setAttribute('fill', fill); p.setAttribute('opacity', opacity);
+  return add(s, p);
+}
+function dot(s, x, y, rr = 2.6, fill = INK) { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', rr); c.setAttribute('fill', fill); add(s, c); }
+function arrow(s, x1, y1, x2, y2, opt = {}) {
+  ink(s, x1, y1, x2, y2, Object.assign({ over: 0 }, opt));
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 13;
+  ink(s, x2, y2, x2 - L * Math.cos(a - 0.4), y2 - L * Math.sin(a - 0.4), Object.assign({ over: 2 }, opt));
+  ink(s, x2, y2, x2 - L * Math.cos(a + 0.4), y2 - L * Math.sin(a + 0.4), Object.assign({ over: 2 }, opt));
+}
+function swoosh(s, pts, w = 2) {
+  add(s, s.rc.curve(pts, { roughness: 0.25, strokeWidth: w, stroke: INK, seed: seed++ }));
+  add(s, s.rc.curve(pts.map(([x, y]) => [x, y + 7]), { roughness: 0.3, strokeWidth: 0.8, stroke: GREY, seed: seed++ }));
+}
+// label with a leader line from a target point
+function leader(s, tx, ty, lx, ly, head, sub, { right = false, grey = false } = {}) {
+  const subW = sub ? Math.max(...sub.split('\n').map((l) => l.length * 6.7)) : 0;
+  const c = grey ? GREY : INK, wEst = Math.max(head.length * 9.4, subW);
+  const x0 = right ? lx - wEst : lx, x1 = right ? lx : lx + wEst, uy = ty < ly - 10 ? ly - 18 : ly + 8;
+  const kx = Math.abs(tx - x0) < Math.abs(tx - x1) ? x0 : x1;
+  dot(s, tx, ty, 2.6, c);
+  ink(s, tx, ty, kx, uy, { w: 0.9, over: 0, color: c });
+  ink(s, x0, uy, x1, uy, { w: 0.9, over: 0, color: c });
+  text(s, lx, ly, head, { size: 12.5, weight: 600, ls: 1.6, upper: true, color: c, anchor: right ? 'end' : 'start' });
+  if (sub) text(s, lx, ly + 27, sub, { size: 13, color: GREY, anchor: right ? 'end' : 'start' });
+}
+
+// quads: corners [p00 top-left, p10 top-right, p11 bottom-right, p01 bottom-left]
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const map = (Q, u, v) => lerp(lerp(Q[0], Q[1], u), lerp(Q[3], Q[2], u), v);
+function qline(s, Q, u1, v1, u2, v2, opt) { const a = map(Q, u1, v1), b = map(Q, u2, v2); ink(s, a[0], a[1], b[0], b[1], opt); }
+function qrect(s, Q, u, v, w, h, opt = {}) {
+  const o = Object.assign({ over: 5, w: 1.1 }, opt);
+  if (o.fill) poly(s, [map(Q, u, v), map(Q, u + w, v), map(Q, u + w, v + h), map(Q, u, v + h)], o.fill);
+  qline(s, Q, u, v, u + w, v, o); qline(s, Q, u + w, v, u + w, v + h, o); qline(s, Q, u + w, v + h, u, v + h, o); qline(s, Q, u, v + h, u, v, o);
+}
+function screen(s, Q, { shadow = true, w = 1.8 } = {}) {
+  if (shadow) poly(s, Q.map(([x, y]) => [x + 16, y + 18]), MARK);
+  poly(s, Q, '#fff');
+  for (let i = 0; i < 4; i++) { const a = Q[i], b = Q[(i + 1) % 4]; ink(s, a[0], a[1], b[0], b[1], { w, over: 12 }); }
+}
+function scrib(s, Q, u, v, w, n, gap) { for (let i = 0; i < n; i++) qline(s, Q, u, v + i * gap, u + w * (0.5 + 0.5 * rand()), v + i * gap, { w: 2.2, color: '#B9B9B9', over: 0, rough: 0.6 }); }
+function hatch(s, Q, u, v, w, h, n = 9) { for (let i = 0; i <= n; i++) { const t = i / n; qline(s, Q, u + w * t, v + h, Math.min(u + w, u + w * t + w * 0.25), v, { w: 0.9, over: 0, color: '#333' }); } }
+function face(s, x, y, rr, { marker = true, w = 1.8 } = {}) {
+  if (marker) { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x + 3); c.setAttribute('cy', y + 4); c.setAttribute('r', rr); c.setAttribute('fill', MARK2); add(s, c); }
+  const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', rr); c.setAttribute('fill', '#fff'); add(s, c);
+  add(s, s.rc.circle(x, y, rr * 2, { roughness: 0.35, strokeWidth: w, stroke: INK, seed: seed++ }));
+  dot(s, x - rr * 0.32, y - rr * 0.08, Math.max(1.6, rr * 0.11)); dot(s, x + rr * 0.32, y - rr * 0.08, Math.max(1.6, rr * 0.11));
+}
+const persp = (x, y, w, h, k, dir = 'away-right') => dir === 'away-right'
+  ? [[x, y], [x + w, y + k], [x + w, y + h - k], [x, y + h]]
+  : [[x, y + k], [x + w, y], [x + w, y + h], [x, y + h - k]];
+const rhomb = (cx, cy, w, h) => [[cx - w / 2, cy], [cx, cy - h / 2], [cx + w / 2, cy], [cx, cy + h / 2]];
+
+
+function chatWin(s, Q) {
+  screen(s, Q);
+  [[0.45, 0.1, 0.48], [0.06, 0.25, 0.6], [0.06, 0.33, 0.45], [0.4, 0.48, 0.53], [0.06, 0.63, 0.55]].forEach(([u, v, w], i) => {
+    if (i === 0 || i === 3) { poly(s, [map(Q, u, v), map(Q, u + w, v), map(Q, u + w, v + 0.09), map(Q, u, v + 0.09)], '#EFEFEF'); qrect(s, Q, u, v, w, 0.09, { over: 2, w: 0.9 }); }
+    else qline(s, Q, u, v + 0.04, u + w, v + 0.04, { w: 2.2, color: '#B9B9B9', over: 0 });
+  });
+  qrect(s, Q, 0.06, 0.84, 0.88, 0.1, { over: 3 });
+}
+function portalWin(s, Q) {
+  screen(s, Q);
+  qrect(s, Q, 0.05, 0.06, 0.9, 0.12, { fill: '#F3F3F3' });
+  for (let i = 0; i < 4; i++) qrect(s, Q, 0.08, 0.28 + i * 0.16, 0.84, 0.11, { over: 3 });
+}
+function agentBlock(s, Q, u, v, w, h, n = 6) { poly(s, [map(Q, u, v), map(Q, u + w, v), map(Q, u + w, v + h), map(Q, u, v + h)], '#F7F7F7'); hatch(s, Q, u, v, w, h, n); qrect(s, Q, u, v, w, h, { over: 4, w: 1.3 }); }
+
+// ---------- A. Chat + portal = UI bot ----------
+(() => {
+  const s = sheet('c1-idea', 0, 'Chat + portal = UI bot', 'The answer to your question is not a wall of text. It is the page.');
+  guide(s, 40, 420, 1160, 420);
+  const C = persp(60, 270, 230, 290, 12, 'away-left'); chatWin(s, C);
+  ink(s, 318, 415, 352, 415, { w: 2.4, over: 4 }); ink(s, 335, 398, 335, 432, { w: 2.4, over: 4 });
+  const P = persp(380, 270, 230, 290, 12, 'away-right'); portalWin(s, P);
+  ink(s, 640, 405, 676, 405, { w: 2.4, over: 4 }); ink(s, 640, 425, 676, 425, { w: 2.4, over: 4 });
+  const U = persp(710, 200, 440, 440, 30);
+  screen(s, U, { w: 2.4 });
+  qrect(s, U, 0.04, 0.04, 0.92, 0.09, { fill: '#fff', w: 1.6 });
+  const fq = map(U, 0.09, 0.085); face(s, fq[0], fq[1], 9, { marker: false, w: 1.3 });
+  qline(s, U, 0.16, 0.085, 0.7, 0.085, { w: 2.2, color: INK, over: 0 });
+  qrect(s, U, 0.04, 0.17, 0.92, 0.08, { fill: '#F3F3F3' });
+  agentBlock(s, U, 0.04, 0.3, 0.44, 0.3, 7); agentBlock(s, U, 0.52, 0.3, 0.44, 0.3, 7); agentBlock(s, U, 0.04, 0.65, 0.92, 0.27, 12);
+  const bf = map(U, 0.97, 0.9); face(s, bf[0] + 6, bf[1], 22);
+  [[C, 'Chat'], [P, 'Portal']].forEach(([Q, n]) => text(s, Q[3][0], Q[3][1] + 34, n.toUpperCase(), { size: 12.5, weight: 600, ls: 1.6 }));
+  text(s, 710, 692, 'UI BOT', { size: 12.5, weight: 600, ls: 1.6 });
+  text(s, 710, 712, 'One thread. What you asked stays on top,\nand the bot shows the answer on the site.', { size: 13, color: GREY });
+  const a = map(U, 0.75, 0.085); leader(s, a[0], a[1], 1150, 168, 'The chat becomes a strip', '', { right: true });
+  const b = map(U, 0.25, 0.75); leader(s, b[0], b[1], 60, 640, 'The page is the answer', 'Built by the agent from the site’s own parts.');
+})();
+
+// ---------- B. How it lands ----------
+(() => {
+  const s = sheet('c2-lands', 0, 'How it lands', 'The site works without AI. AI is an offer, like a cookie notice.');
+  const W = 240, H = 180, Y = 200, X = (i) => 60 + i * 285;
+  const frame = (i) => { const Q = [[X(i), Y], [X(i) + W, Y], [X(i) + W, Y + H], [X(i), Y + H]]; screen(s, Q, { w: 1.7 }); return Q; };
+  // 1 land
+  let Q = frame(0); qrect(s, Q, 0.05, 0.06, 0.9, 0.12, { fill: '#F3F3F3' }); qrect(s, Q, 0.05, 0.26, 0.9, 0.3, { fill: '#F7F7F7' }); scrib(s, Q, 0.08, 0.68, 0.7, 3, 0.1);
+  // 2 offer
+  Q = frame(1); qrect(s, Q, 0.05, 0.06, 0.9, 0.12, { fill: '#F3F3F3' }); qrect(s, Q, 0.05, 0.26, 0.9, 0.3, { fill: '#F7F7F7' }); scrib(s, Q, 0.08, 0.66, 0.5, 1, 0.1);
+  poly(s, [map(Q, 0.03, 0.72), map(Q, 0.97, 0.72), map(Q, 0.97, 0.95), map(Q, 0.03, 0.95)], '#fff'); qrect(s, Q, 0.03, 0.72, 0.94, 0.23, { w: 1.6, over: 4 });
+  let p = map(Q, 0.2, 0.82); text(s, p[0], p[1], 'This site uses AI', { size: 9.5, weight: 600 });
+  p = map(Q, 0.2, 0.9); text(s, p[0], p[1], 'to help you.', { size: 9.5, color: GREY });
+  poly(s, [map(Q, 0.66, 0.77), map(Q, 0.93, 0.77), map(Q, 0.93, 0.9), map(Q, 0.66, 0.9)], INK); p = map(Q, 0.795, 0.865); text(s, p[0], p[1], 'Accept', { size: 9.5, weight: 600, color: '#fff', anchor: 'middle' });
+  p = map(Q, 0.08, 0.835); face(s, p[0], p[1] - 2, 10, { marker: false, w: 1.3 });
+  // 3 merge
+  Q = frame(2); qline(s, Q, 0.27, 0, 0.27, 1, { w: 1.2, over: 3 });
+  for (let i = 0; i < 5; i++) { if (i < 2) poly(s, [map(Q, 0.04, 0.08 + i * 0.13), map(Q, 0.23, 0.08 + i * 0.13), map(Q, 0.23, 0.16 + i * 0.13), map(Q, 0.04, 0.16 + i * 0.13)], '#2A2A2A'); qrect(s, Q, 0.04, 0.08 + i * 0.13, 0.19, 0.08, { over: 2, w: 0.9 }); }
+  qrect(s, Q, 0.31, 0.06, 0.65, 0.12, { fill: '#F3F3F3' }); qrect(s, Q, 0.31, 0.26, 0.65, 0.3, { fill: '#F7F7F7' }); scrib(s, Q, 0.34, 0.68, 0.5, 3, 0.1);
+  p = map(Q, 0.9, 0.86); face(s, p[0], p[1], 11, { w: 1.4 });
+  // 4 build
+  Q = frame(3); qline(s, Q, 0.27, 0, 0.27, 1, { w: 1.2, over: 3 });
+  for (let i = 0; i < 5; i++) { if (i < 2) poly(s, [map(Q, 0.04, 0.08 + i * 0.13), map(Q, 0.23, 0.08 + i * 0.13), map(Q, 0.23, 0.16 + i * 0.13), map(Q, 0.04, 0.16 + i * 0.13)], '#2A2A2A'); qrect(s, Q, 0.04, 0.08 + i * 0.13, 0.19, 0.08, { over: 2, w: 0.9 }); }
+  qrect(s, Q, 0.31, 0.05, 0.65, 0.1, { w: 1.4 }); qline(s, Q, 0.35, 0.1, 0.8, 0.1, { w: 2, color: INK, over: 0 });
+  agentBlock(s, Q, 0.31, 0.22, 0.31, 0.34, 5); agentBlock(s, Q, 0.65, 0.22, 0.31, 0.34, 5); agentBlock(s, Q, 0.31, 0.62, 0.65, 0.3, 8);
+  p = map(Q, 0.9, 0.86); face(s, p[0] + 8, p[1] + 4, 11, { w: 1.4 });
+  for (let i = 0; i < 3; i++) arrow(s, X(i) + W + 12, Y + H / 2, X(i + 1) - 12, Y + H / 2, { w: 1.4 });
+  const cap = [['01  Land', 'The page opens as usual and\nworks fully without AI.'], ['02  Offer', 'Like a cookie notice:\n“This site uses AI to help you.”'], ['03  Merge', 'Accept, and the site becomes\na thread next to your chats.'], ['04  Build', 'Ask, and the bot builds the page\nfrom the site’s own parts.']];
+  cap.forEach(([t, d], i) => { text(s, X(i), Y + H + 40, t.toUpperCase(), { size: 12.5, weight: 600, ls: 1.6 }); text(s, X(i), Y + H + 62, d, { size: 13, color: GREY }); });
+  // no thanks branch
+  ink(s, X(1) + 60, Y + H + 100, X(1) + 60, 600, { w: 1.2, over: 0, dash: [6, 5] }); arrow(s, X(1) + 60, 590, X(1) + 60, 612, { w: 1.2 });
+  text(s, X(1) + 74, 580, 'NO THANKS', { size: 11, weight: 600, ls: 1.6, color: GREY });
+  const N = [[X(1) - 10, 622], [X(1) + 140, 622], [X(1) + 140, 722], [X(1) - 10, 722]];
+  screen(s, N, { w: 1.3, shadow: false }); qrect(s, N, 0.05, 0.08, 0.9, 0.14, { fill: '#F3F3F3', w: 0.9 }); scrib(s, N, 0.1, 0.42, 0.7, 3, 0.15);
+  text(s, X(1) + 160, 662, 'NOTHING CHANGES', { size: 12.5, weight: 600, ls: 1.6 }); text(s, X(1) + 160, 684, 'The site still works. The offer\ncan come back when you want it.', { size: 13, color: GREY });
+})();
+
+// ---------- C. The agent-made base ----------
+(() => {
+  const s = sheet('c3-base', 0, 'The agent-made base', 'The site brings its parts. The bot puts them together for what you asked.');
+  const cx = 440, Wd = 540, Hd = 180;
+  [[cx - Wd / 2, 290, 600], [cx + Wd / 2, 290, 600], [cx, 290 - Hd / 2, 600 - Hd / 2], [cx, 290 + Hd / 2, 600 + Hd / 2]].forEach(([x, y1, y2]) => ink(s, x, y1, x, y2, { w: 0.8, color: GUIDE, over: 0, dash: [6, 6] }));
+  [[600, 'The site’s parts', 'Its components, data and tools.\nThe site stays in charge.'], [445, 'The bot composes', 'From your ask, it lays out\na page from those parts.'], [290, 'The page you use', 'Looks like the site. Clicks\ngo back to the bot.']].forEach(([y, name, sub], i) => {
+    const D = rhomb(cx, y, Wd, Hd);
+    poly(s, D.map(([x, yy]) => [x + 10, yy + 22]), MARK);
+    screen(s, D, { shadow: false, w: i === 2 ? 2.4 : 1.6 });
+    if (i === 0) { qrect(s, D, 0.15, 0.15, 0.2, 0.12); qrect(s, D, 0.45, 0.12, 0.35, 0.2); qrect(s, D, 0.18, 0.5, 0.3, 0.3); qrect(s, D, 0.6, 0.48, 0.14, 0.12); qrect(s, D, 0.6, 0.68, 0.22, 0.14); }
+    if (i === 1) { agentBlock(s, D, 0.12, 0.12, 0.35, 0.35, 6); agentBlock(s, D, 0.53, 0.12, 0.35, 0.35, 6); agentBlock(s, D, 0.12, 0.55, 0.76, 0.33, 10); }
+    if (i === 2) { qrect(s, D, 0.08, 0.06, 0.86, 0.12, { w: 1.6 }); qline(s, D, 0.14, 0.12, 0.6, 0.12, { w: 2, color: INK, over: 0 }); qrect(s, D, 0.12, 0.26, 0.35, 0.3, { fill: '#F7F7F7' }); qrect(s, D, 0.53, 0.26, 0.35, 0.3, { fill: '#F7F7F7' }); qrect(s, D, 0.12, 0.62, 0.76, 0.28, { fill: '#F7F7F7' }); }
+    leader(s, cx + Wd / 2, y, 800, y - 6, '0' + (i + 1) + '  ' + name, sub);
+  });
+  face(s, 120, 445, 26);
+  arrow(s, 150, 432, 205, 412, { w: 1.4 }); arrow(s, 150, 458, 205, 478, { w: 1.4 });
+  text(s, 60, 712, 'THE PAGE IS BUILT FOR YOUR QUESTION, FROM PARTS THE SITE TRUSTS.', { size: 12.5, weight: 600, ls: 1.6 });
+})();
+</script>
+</body>
+</html>

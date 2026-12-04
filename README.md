@@ -4,6 +4,10 @@ Concepting chats and UIs as one thing.
 
 **Demo:** https://taituo.github.io/youi/ (`docs/index.html`: one file, no build step)
 
+[![Watch the 48-second intro](docs/media/youi-intro-poster.jpg)](https://taituo.github.io/youi/media/youi-intro.mp4)
+
+**[Watch the intro (48 s)](https://taituo.github.io/youi/media/youi-intro.mp4)**. It's also behind the *Intro* button in the demo. The video's source is in [`marketing/`](marketing/).
+
 ## The idea
 
 A chat app with a sidebar like ChatGPT, Claude or Grok, where some of the threads are real UIs. Chat and portal merge into one **UI bot**: you ask, and the answer is a page.

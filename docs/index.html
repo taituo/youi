@@ -141,7 +141,7 @@ const S = {
   log: [{ k: 'act', t: 'went to Invoices · joined' }, { k: 'act', t: 'went to Overview · joined' }, { k: 'agent', t: 'New customer still had your text, so it stayed as its own thread.' }],
   greet: { halla: 'open', city: 'open', shop: 'open' }, notesOn: true, noteOpen: null, talkTo: 'agent',
   size: 'M', cart: [{ p: 'beanie', size: 'One size' }],
-  open: true, navOpen: true, draft: '', point: null, hereDraft: '', shot: null,
+  open: true, navOpen: true, draft: '', point: null, hereDraft: '', shot: null, video: false,
   fx: {} // one-shot animations for the next render
 };
 
@@ -340,6 +340,7 @@ function nav() {
   return `<nav aria-label="Threads" class="${S.fx.nav ? 'slideIn' : ''}" style="flex:1 1 240px;padding:28px 20px;border-right:1px solid #000;display:flex;flex-direction:column;gap:6px;position:relative;z-index:2;background:#fff">
     <div style="display:flex;align-items:center;gap:8px;padding:0 0 10px 12px">${MARK('#000', 14)}
       <span style="flex:1;font-size:14px;font-weight:600;letter-spacing:-.02em">youi</span>
+      <button data-click="${on(() => set({ video: true }))}" style="min-height:36px;padding:0 12px;border:1px solid #000;border-radius:18px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px"><svg aria-hidden="true" width="9" height="10" viewBox="0 0 9 10"><path d="M0 0 L9 5 L0 10 Z" fill="currentColor"/></svg>Intro</button>
       <button data-click="${on(() => set({ navOpen: false, fx: { island: true } }))}" aria-label="Close menu" style="width:36px;height:36px;border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2 L4 6 L8 10"/></svg></button>
     </div>
     ${head('Sites')}${sites}${kept}
@@ -633,6 +634,15 @@ function pointPill() {
     <button data-click="${on(() => set({ point: null }))}" aria-label="Close" style="width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff">×</button></div>`;
 }
 
+function videoModal() {
+  return `<div role="dialog" aria-modal="true" aria-label="youi intro video" style="position:fixed;inset:0;z-index:50;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;padding:24px">
+    <div style="width:min(1100px,100%);display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="tag" style="color:#000">youi · intro · 48 s</span>
+        <button data-click="${on(() => set({ video: false }))}" aria-label="Close video" style="width:40px;height:40px;border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px">×</button></div>
+      <video src="media/youi-intro.mp4" poster="media/youi-intro-poster.jpg" controls autoplay muted playsinline style="width:100%;border:1px solid #000;border-radius:12px;background:#fff;box-shadow:8px 8px 0 #000"></video>
+    </div></div>`;
+}
+
 function render() {
   H = {}; hn = 0; pn = 0;
   if (S.closed.includes(S.sel)) S.sel = Object.keys(SITES).map((s) => 'site:' + s).find(shown) || 'churn';
@@ -647,7 +657,7 @@ function render() {
         ${pointPill()}${stage(c)}
       </div>
       ${bubble(c)}
-    </main></div>`;
+    </main></div>${S.video ? videoModal() : ''}`;
   S.fx = {};
   const again = S.point && document.getElementById('here') ? document.getElementById('here') : focusId && document.getElementById(focusId);
   if (again) { again.focus(); if (again.setSelectionRange) try { again.setSelectionRange(again.value.length, again.value.length); } catch (e) {} }

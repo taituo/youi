@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>youi intro (video composition)</title>
+<!--
+  A video written as HTML. render(t) draws the frame at time t (seconds) and nothing else
+  changes the page, so every frame is reproducible. render.py records it to MP4.
+  Open this file in a browser and add #play to watch it in real time.
+-->
+<style>
+@font-face{font-family:Inter;src:url(../assets/fonts/inter-latin-300-normal.woff2) format("woff2");font-weight:300}
+@font-face{font-family:Inter;src:url(../assets/fonts/inter-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Inter;src:url(../assets/fonts/inter-latin-600-normal.woff2) format("woff2");font-weight:600}
+*{box-sizing:border-box}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#fff;font-family:Inter,Arial,sans-serif;color:#111}
+.abs{position:absolute}
+.kick{font-size:20px;font-weight:600;letter-spacing:.22em;color:#6a6a6a;text-transform:uppercase}
+.cap{left:160px;top:950px;display:flex;gap:28px;align-items:baseline;font-size:34px;font-weight:300}
+.cap b{font-size:20px;font-weight:600;letter-spacing:.2em}
+.win{left:160px;top:96px;width:1600px;height:800px;border:2.5px solid #111;border-radius:20px;background:#fff;box-shadow:12px 14px 0 #e6e6e6;overflow:hidden}
+.side{left:0;top:0;bottom:0;background:#fff;border-right:2px solid #111;overflow:hidden}
+.thread{position:absolute;left:24px;right:24px;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:21px}
+.portal{top:0;bottom:0;right:0;background:#F6F6F3;overflow:hidden}
+.ptop{left:0;right:0;top:0;height:78px;background:#fff;border-bottom:1px solid #E5E3DC;display:flex;align-items:center;gap:30px;padding:0 32px;font-size:21px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:600;font-size:26px;letter-spacing:-.02em}
+.logo i{width:30px;height:30px;border-radius:9px;background:#0F6B4F;box-shadow:inset -8px -8px 0 #D7F75B;display:block}
+.pill{padding:10px 18px;border-radius:12px;color:#5F636A;font-weight:500}
+.pill.on{background:#F1F0EC;color:#16181D}
+.card{position:absolute;background:#fff;border:1.5px solid #E2E0DA;border-radius:18px}
+.lbl{font-size:18px;color:#5F636A}
+.num{font-size:44px;font-weight:600;letter-spacing:-.03em;margin-top:10px}
+.row{position:absolute;left:28px;right:28px;height:56px;display:flex;align-items:center;gap:20px;font-size:20px;border-bottom:1px solid #EEECE6}
+.row span{flex:1}
+.badge{flex:none!important;padding:5px 14px;border-radius:999px;font-size:16px;font-weight:600;background:#FEF0EE;color:#B42318}
+.face{position:absolute;border-radius:50%;background:#fff;border:2.5px solid #111;display:flex;align-items:center;justify-content:center;gap:22%}
+.face i{display:block;width:13%;height:13%;border-radius:50%;background:#111}
+.hatch{background:repeating-linear-gradient(-55deg,transparent 0 13px,rgba(17,17,17,.14) 13px 15px)}
+.tile{position:absolute;width:420px;height:300px;border:2.5px solid #111;border-radius:16px;overflow:hidden;background:#fff}
+.tname{position:absolute;font-size:20px;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<svg class="abs" id="ink" width="1920" height="1080" style="left:0;top:0;pointer-events:none"></svg>
+
+<!-- S1 title + S7 end -->
+<div id="title" class="abs" style="left:160px;top:330px">
+  <div class="kick" id="t-kick">youi · concept</div>
+  <div id="t-main" style="font-size:132px;font-weight:300;letter-spacing:-.035em;line-height:1.05;margin-top:26px">Chat + portal<br>= UI bot</div>
+  <div id="t-sub" style="font-size:36px;color:#6a6a6a;margin-top:34px;font-weight:300">The answer to your question is the page.</div>
+</div>
+
+<!-- browser-ish window: S2–S5 -->
+<div id="win" class="abs win">
+  <div id="side" class="abs side" style="width:0">
+    <div class="kick" style="position:absolute;left:42px;top:34px;font-size:16px">youi</div>
+    <div class="kick" style="position:absolute;left:42px;top:92px;font-size:14px">Sites</div>
+    <div class="thread" id="th0" style="top:118px;background:#111;color:#fff;font-weight:600">halla.example<small id="th0m" style="font-size:15px;font-weight:400">Overview</small></div>
+    <div class="kick" style="position:absolute;left:42px;top:208px;font-size:14px">Chats</div>
+    <div class="thread" id="th1" style="top:234px;border:2px solid #111">Q4 churn question</div>
+    <div class="thread" id="th2" style="top:296px;border:2px solid #111">Garden sauna permit</div>
+    <div class="kick" style="position:absolute;left:42px;top:386px;font-size:14px">Reminders</div>
+    <div class="thread" id="th3" style="top:412px;border:2px dashed #111">Chase Tuuli Oy</div>
+  </div>
+  <div id="portal" class="abs portal" style="left:0">
+    <div class="abs ptop"><span class="logo"><i></i>Halla</span><span class="pill on" id="p-ov">Overview</span><span class="pill" id="p-in">Invoices</span><span class="pill">Plans</span><span style="flex:1"></span><span class="pill" style="border:1.5px solid #E2E0DA;min-width:220px">Search</span></div>
+    <div id="strip" class="abs" style="left:28px;right:28px;top:98px;height:64px;border:2px solid #111;border-radius:18px;background:#fff;display:flex;align-items:center;gap:16px;padding:0 18px;font-size:22px">
+      <div class="face" style="position:relative;width:36px;height:36px;flex:none"><i></i><i></i></div>
+      <span id="typed"></span><span id="caret" style="width:2px;height:28px;background:#111;display:inline-block"></span>
+    </div>
+    <!-- normal overview -->
+    <div id="normal" class="abs" style="left:0;right:0;top:78px;bottom:0">
+      <div class="abs" style="left:40px;top:34px;font-size:50px;font-weight:600;letter-spacing:-.03em">Good morning, Anna</div>
+      <div class="abs lbl" style="left:42px;top:104px;font-size:22px">Here’s where December stands.</div>
+      <div class="card" style="left:40px;top:160px;width:340px;height:150px;padding:24px"><div class="lbl">Open</div><div class="num">€8,385</div></div>
+      <div class="card" style="left:400px;top:160px;width:340px;height:150px;padding:24px"><div class="lbl">Overdue</div><div class="num">6</div></div>
+      <div class="card" style="left:760px;top:160px;width:340px;height:150px;padding:24px"><div class="lbl">Paid in December</div><div class="num">€24,910</div></div>
+      <div class="card" style="left:40px;top:334px;width:1060px;height:300px;padding:28px">
+        <div style="font-weight:600;font-size:22px">Cash in · last 12 weeks</div>
+        <div id="bars" style="position:absolute;left:28px;right:28px;bottom:24px;height:200px;display:flex;align-items:flex-end;gap:14px"></div>
+      </div>
+    </div>
+    <!-- built by the bot -->
+    <div id="built" class="abs" style="left:0;right:0;top:162px;bottom:0">
+      <div id="b1" class="card" style="left:28px;top:24px;width:640px;height:470px">
+        <div style="position:absolute;left:28px;top:24px;font-weight:600;font-size:24px">Overdue invoices</div>
+        <div id="rows"></div>
+      </div>
+      <div id="b2" class="card" style="left:690px;top:24px;width:494px;height:470px;padding:28px">
+        <div style="font-weight:600;font-size:24px">Reminder draft · Tuuli Oy</div>
+        <div style="margin-top:22px;font-size:20px;line-height:1.55;color:#333">Hi! A quick reminder that INV-2011 (€720) was due on 14 Oct. Our card payment didn’t go through, so</div>
+        <div style="position:absolute;left:28px;bottom:28px;padding:14px 26px;border-radius:12px;background:#0F6B4F;color:#fff;font-size:20px;font-weight:600">Send</div>
+      </div>
+      <div id="b3" class="card" style="left:28px;top:516px;width:1202px;height:0;border:0"></div>
+      <div id="hl" class="abs hatch" style="left:28px;top:24px;width:1156px;height:470px;border-radius:18px;pointer-events:none"></div>
+    </div>
+    <!-- AI offer banner -->
+    <div id="banner" class="abs" style="left:40px;right:40px;height:118px;border:2.5px solid #111;border-radius:20px;background:#fff;display:flex;align-items:center;gap:26px;padding:0 30px;box-shadow:8px 10px 0 #e6e6e6">
+      <div class="face" style="position:relative;width:62px;height:62px;flex:none"><i></i><i></i></div>
+      <div style="flex:1"><div style="font-size:28px;font-weight:600">This site uses AI to help you.</div><div style="font-size:21px;color:#6a6a6a;margin-top:6px">The site works the same without it.</div></div>
+      <div style="font-size:22px;color:#6a6a6a;padding:0 12px">No thanks</div>
+      <div id="accept" style="padding:18px 34px;border-radius:14px;background:#111;color:#fff;font-size:24px;font-weight:600">Accept</div>
+    </div>
+    <div id="bot" class="face" style="width:70px;height:70px;right:34px;bottom:34px"><i></i><i></i></div>
+  </div>
+  <div id="blur" class="abs" style="inset:0;pointer-events:none"></div>
+</div>
+
+<!-- cursor -->
+<svg id="cursor" class="abs" width="44" height="56" viewBox="0 0 22 28" style="left:0;top:0"><path d="M2 2 L2 22 L7.5 17 L11 25.5 L14.5 24 L11 15.8 L18.5 15.8 Z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/></svg>
+
+<!-- S6 many kinds of site -->
+<div id="many" class="abs" style="left:0;top:0;width:1920px;height:1080px"></div>
+
+<!-- caption -->
+<div id="cap" class="abs cap"><b id="cap-n"></b><span id="cap-t"></span></div>
+
+<script>
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (x) => 1 - Math.pow(1 - x, 3);
+const inout = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const lerp = (a, b, x) => a + (b - a) * x;
+const show = (el, o) => { el.style.opacity = o; el.style.visibility = o <= 0.001 ? 'hidden' : 'visible'; };
+
+// static bits
+$('bars').innerHTML = [12, 15, 11, 18, 16, 21, 19, 24, 22, 26, 23, 29].map((v, i) => `<div style="flex:1;height:${Math.round(v / 29 * 100)}%;border-radius:8px 8px 4px 4px;background:${i === 11 ? '#D7F75B' : '#0F6B4F'}"></div>`).join('');
+const ROWS = [['INV-2011', 'Tuuli Oy', '€720', '51 days'], ['INV-2017', 'Ranta Labs', '€3,050', '44 days'], ['INV-2029', 'Metsä Ltd', '€415', '37 days'], ['INV-2033', 'Saari Studio', '€2,100', '31 days'], ['INV-2038', 'Kivi & Co', '€860', '25 days'], ['INV-2041', 'Koski Oy', '€1,240', '22 days']];
+$('rows').innerHTML = ROWS.map((r, i) => `<div class="row" id="r${i}" style="top:${78 + i * 62}px"><span style="font-weight:600">${r[0]}</span><span>${r[1]}</span><span>${r[2]}</span><span class="badge">${r[3]}</span></div>`).join('');
+
+// six different kinds of site, drawn small
+const TILES = [
+  ['Map', `<div class="abs" style="inset:0;background:#EFE9DD"></div>
+    <svg class="abs" style="inset:0" viewBox="0 0 420 300"><path d="M-10 210 C 80 170 120 250 230 205 S 380 150 440 190 L440 320 L-10 320Z" fill="#AFD3E8"/><path d="M0 70 L420 120 M120 0 L170 300 M260 0 L300 300 M0 160 L420 100" stroke="#fff" stroke-width="9"/><path d="M0 70 L420 120 M120 0 L170 300" stroke="#F4C66A" stroke-width="4"/><rect x="40" y="20" width="60" height="38" fill="#CFE4C2"/><rect x="310" y="30" width="80" height="50" fill="#CFE4C2"/><path d="M212 96 c-14 0 -24 10 -24 23 c0 18 24 38 24 38 s24 -20 24 -38 c0 -13 -10 -23 -24 -23z" fill="#D9480F" stroke="#111" stroke-width="2.5"/><circle cx="212" cy="119" r="8" fill="#fff"/></svg>`],
+  ['Pizzeria', `<div class="abs" style="inset:0;background:#FBF3E6"></div>
+    <div class="abs" style="left:26px;top:30px;font-family:Georgia,serif;font-size:42px;font-style:italic;color:#8A1C1C">Pizzeria Luna</div>
+    <div class="abs" style="left:28px;top:96px;font-size:17px;color:#6b4b3e;letter-spacing:.12em">WOOD-FIRED · SINCE 1987</div>
+    <div class="abs" style="left:26px;top:150px;padding:12px 22px;border-radius:999px;background:#8A1C1C;color:#fff;font-size:18px;font-weight:600">Order now</div>
+    <svg class="abs" style="right:-30px;bottom:-40px" width="230" height="230" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#E9B872"/><circle cx="50" cy="50" r="38" fill="#C8412C"/><g fill="#FFF3D6"><circle cx="38" cy="36" r="7"/><circle cx="62" cy="42" r="6"/><circle cx="46" cy="62" r="7"/><circle cx="66" cy="64" r="5"/></g><g fill="#2F5D3A"><circle cx="52" cy="30" r="3"/><circle cx="32" cy="54" r="3"/></g></svg>`],
+  ['Tax office', `<div class="abs" style="left:0;right:0;top:0;height:64px;background:#12306B"></div>
+    <svg class="abs" style="left:20px;top:12px" width="34" height="40" viewBox="0 0 26 30"><path d="M1 1h24v14c0 7-6 12-12 14C7 27 1 22 1 15z" fill="#fff"/><path d="M5 18l4-6 4 4 3-5 5 7z" fill="#12306B"/></svg>
+    <div class="abs" style="left:66px;top:18px;color:#fff;font-weight:700;font-size:21px">Tax Office</div>
+    <div class="abs" style="left:24px;top:92px;font-size:26px;font-weight:700;color:#12306B">Change your tax card</div>
+    ${[0, 1, 2].map((i) => `<div class="abs" style="left:24px;top:${142 + i * 46}px;width:300px;height:34px;border:2px solid #8C96AB;border-radius:4px"></div>`).join('')}`],
+  ['Web shop', `<div class="abs" style="left:0;right:0;top:0;height:46px;border-bottom:1.5px solid #E7E0D6;background:#FAF7F2"></div>
+    <div class="abs" style="left:22px;top:12px;font-weight:600;letter-spacing:.3em;font-size:18px">NORRVIK</div>
+    ${[0, 1, 2, 3].map((i) => `<div class="abs" style="left:${22 + i * 99}px;top:66px;width:86px;height:120px;border-radius:10px;background:${['#3F4A3C', '#B45309', '#57534E', '#1E3A5F'][i]}"></div><div class="abs" style="left:${22 + i * 99}px;top:196px;width:60px;height:10px;border-radius:5px;background:#D6D3D1"></div><div class="abs" style="left:${22 + i * 99}px;top:216px;width:40px;height:10px;border-radius:5px;background:#A8A29E"></div>`).join('')}`],
+  ['Landing page', `<div class="abs" style="inset:0;background:#0B0B0C"></div>
+    <div class="abs" style="left:26px;top:34px;color:#fff;font-size:86px;font-weight:600;letter-spacing:-.05em;line-height:.95">Fly<br>quieter.</div>
+    <div class="abs" style="left:28px;top:236px;padding:10px 20px;border-radius:999px;background:#D7F75B;color:#0B0B0C;font-size:17px;font-weight:600">Pre-order</div>
+    <svg class="abs" style="right:20px;top:70px" width="150" height="150" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="50" cy="50" r="26" fill="none" stroke="#D7F75B" stroke-width="1.5"/><circle cx="50" cy="50" r="6" fill="#fff"/></svg>`],
+  ['Housing co-op', `<div class="abs" style="inset:0;background:#F1F5EE"></div>
+    <div class="abs" style="left:24px;top:24px;font-size:24px;font-weight:600;color:#2F5D3A">Birch Row Housing Co-op</div>
+    ${['Sauna slots for January', 'Annual meeting · 18 Jan', 'Bike room cleaning'].map((t, i) => `<div class="abs" style="left:24px;right:24px;top:${78 + i * 66}px;height:52px;border-radius:10px;background:#fff;border:1.5px solid #CFDCC8;display:flex;align-items:center;padding:0 16px;font-size:17px">${t}</div>`).join('')}`]
+];
+$('many').innerHTML = TILES.map(([n, html], i) => `<div class="tile" id="tile${i}">${html}</div><div class="tname" id="tn${i}">${n}</div>`).join('')
+  + `<div class="abs" id="many-side" style="left:160px;top:120px;width:360px;height:760px;border:2.5px solid #111;border-radius:20px;background:#fff"></div>`
+  + TILES.map(([n], i) => `<div class="abs" id="ms${i}" style="left:186px;top:${190 + i * 76}px;width:308px;height:56px;background:#111;color:#fff;display:flex;align-items:center;padding:0 18px;font-size:21px;font-weight:600">${n}</div>`).join('')
+  + `<div class="abs kick" id="many-k" style="left:186px;top:146px;font-size:15px">Sites</div>
+     <div class="face" id="many-face" style="width:120px;height:120px"><i></i><i></i></div>
+     <div class="abs" id="many-t" style="left:620px;top:420px;font-size:72px;font-weight:300;letter-spacing:-.03em;line-height:1.1">One helper.<br>Every kind of site.</div>`;
+
+// ink underline drawn on the title (stroke-dashoffset)
+$('ink').innerHTML = `<path id="u1" d="M160 668 C 520 650, 900 662, 1290 646" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>`;
+const U1 = $('u1'), U1L = U1.getTotalLength(); U1.style.strokeDasharray = U1L;
+
+const CAPS = [[5.6, 12, '01', 'The page opens as usual. It works without AI.'], [12, 19, '02', 'AI is an offer, like a cookie notice.'], [19, 27, '03', 'Accept, and the site becomes a thread next to your chats.'], [27, 37, '04', 'Ask, and the bot builds the page from the site’s own parts.']];
+const TYPE = 'Show what’s overdue and draft the first reminder';
+const DUR = 48;
+
+function render(t) {
+  // ---------- S1 title (0–5) and S7 end (43–48) ----------
+  const tIn = ease(seg(t, 0.2, 1.4)), tOut = seg(t, 4.4, 5);
+  const eIn = ease(seg(t, 43.3, 44.6));
+  const end = t >= 43;
+  $('t-kick').textContent = end ? 'youi' : 'youi · concept';
+  $('t-main').innerHTML = end ? 'Chat + portal<br>= UI bot' : 'Chat + portal<br>= UI bot';
+  $('t-sub').textContent = end ? 'taituo.github.io/youi' : 'The answer to your question is the page.';
+  const tit = end ? eIn : tIn * (1 - tOut);
+  show($('title'), tit);
+  $('title').style.transform = `translateY(${lerp(24, 0, end ? eIn : tIn)}px)`;
+  U1.style.strokeDashoffset = U1L * (1 - (end ? ease(seg(t, 44.2, 45.4)) : ease(seg(t, 1.2, 2.4))));
+  U1.style.opacity = tit;
+
+  // ---------- window S2–S5 (5–37) ----------
+  const wIn = ease(seg(t, 5.2, 6.4)), wOut = seg(t, 36.4, 37);
+  const winOn = t > 5 && t < 37.2;
+  show($('win'), winOn ? wIn * (1 - wOut) : 0);
+  $('win').style.transform = `scale(${lerp(0.94, 1, wIn)})`;
+  // sidebar opens at merge (19.5–20.6), island-like
+  const m = inout(seg(t, 19.6, 20.8));
+  const sw = lerp(0, 380, m);
+  $('side').style.width = sw + 'px';
+  $('side').style.clipPath = `inset(${lerp(40, 0, m)}px ${lerp(60, 0, m)}% ${lerp(90, 0, m)}% ${lerp(30, 0, m)}px round ${lerp(30, 0, m)}px)`;
+  $('portal').style.left = sw + 'px';
+  ['th0', 'th1', 'th2', 'th3'].forEach((id, i) => { const k = ease(seg(t, 20.7 + i * 0.25, 21.3 + i * 0.25)); show($(id), k); $(id).style.transform = `translateX(${lerp(-30, 0, k)}px)`; });
+  const bl = 1 - ease(seg(t, 20.2, 21.6));
+  $('portal').style.filter = t > 19.6 && t < 21.6 ? `blur(${(bl * 14).toFixed(1)}px)` : 'none';
+  // banner 12.6–17.2
+  const bIn = ease(seg(t, 12.6, 13.3)), bOut = seg(t, 16.7, 17.3);
+  show($('banner'), bIn * (1 - bOut));
+  $('banner').style.top = lerp(800, 652, bIn) + 'px';
+  const press = seg(t, 16.15, 16.3) * (1 - seg(t, 16.3, 16.5));
+  $('accept').style.transform = `scale(${1 - press * 0.08})`;
+  // strip (27.3) + typing (27.9–30.6)
+  const sIn = ease(seg(t, 27.2, 27.9));
+  show($('strip'), sIn);
+  $('strip').style.transform = `translateY(${lerp(-20, 0, sIn)}px)`;
+  const nType = Math.round(TYPE.length * seg(t, 27.9, 30.6));
+  $('typed').textContent = t > 33.6 ? 'Here are the six overdue invoices. I drafted the first reminder.' : TYPE.slice(0, nType);
+  $('typed').style.fontStyle = t > 33.6 ? 'italic' : 'normal';
+  $('caret').style.opacity = t > 33.6 ? 0 : (Math.floor(t * 2.2) % 2 ? 1 : 0.15);
+  // normal → built (31–34)
+  const nOut = seg(t, 30.9, 31.5);
+  show($('normal'), 1 - nOut);
+  $('normal').style.top = lerp(78, t > 27.2 ? 162 : 78, t > 27.2 ? sIn : 0) + 'px';
+  show($('built'), t > 31.3 ? 1 : 0);
+  const k1 = ease(seg(t, 31.5, 32.3)), k2 = ease(seg(t, 32.2, 33));
+  show($('b1'), k1); $('b1').style.transform = `translateY(${lerp(30, 0, k1)}px)`;
+  show($('b2'), k2); $('b2').style.transform = `translateY(${lerp(30, 0, k2)}px)`;
+  ROWS.forEach((r, i) => { const k = ease(seg(t, 31.9 + i * 0.12, 32.4 + i * 0.12)); show($('r' + i), k); });
+  const sweep = seg(t, 31.4, 33.6);
+  show($('hl'), sweep > 0 && sweep < 1 ? 1 - sweep : 0);
+  $('hl').style.clipPath = `inset(0 ${lerp(100, 0, ease(seg(t, 31.4, 32.4)))}% 0 0)`;
+  $('th0m').textContent = t > 31.3 ? 'Invoices' : 'Overview';
+  $('p-ov').className = t > 31.3 ? 'pill' : 'pill on'; $('p-in').className = t > 31.3 ? 'pill on' : 'pill';
+  // bot face
+  const botIn = ease(seg(t, 21.2, 21.8));
+  show($('bot'), botIn);
+  $('bot').style.transform = `scale(${lerp(0.6, 1, botIn) + 0.05 * Math.sin(Math.max(0, t - 22) * 2.4) * (t > 22 ? 1 : 0)})`;
+
+  // ---------- cursor (13.6–16.6) ----------
+  const cOn = t > 13.4 && t < 17.4;
+  const cm = inout(seg(t, 13.8, 15.9));
+  const ax = 160 + 1600 - 40 - 30 - 80, ay = 96 + 652 + 59;   // Accept centre
+  const cx = lerp(1250, ax, cm), cy = lerp(520, ay, cm) + 8 * Math.sin(cm * Math.PI);
+  show($('cursor'), cOn ? ease(seg(t, 13.4, 13.8)) * (1 - seg(t, 16.9, 17.4)) : 0);
+  $('cursor').style.transform = `translate(${cx}px, ${cy}px) scale(${1 - press * 0.15})`;
+
+  // ---------- S6 many kinds of site (37–43) ----------
+  const many = t > 37 && t < 43.2;
+  show($('many'), many ? ease(seg(t, 37, 37.6)) * (1 - seg(t, 42.5, 43)) : 0);
+  const gx = (i) => 120 + (i % 3) * 580, gy = (i) => 130 + Math.floor(i / 3) * 420;
+  const fly = inout(seg(t, 39.4, 40.8));
+  TILES.forEach((_, i) => {
+    const k = ease(seg(t, 37.3 + i * 0.16, 37.9 + i * 0.16));
+    const tile = $('tile' + i), tn = $('tn' + i), ms = $('ms' + i);
+    const tx = lerp(gx(i), 186, fly), ty = lerp(gy(i), 190 + i * 76, fly);
+    const sx = lerp(1, 308 / 420, fly), sy = lerp(1, 56 / 300, fly);
+    tile.style.left = '0px'; tile.style.top = '0px';
+    tile.style.transformOrigin = '0 0';
+    tile.style.transform = `translate(${tx}px, ${ty + lerp(30, 0, k)}px) scale(${sx}, ${sy})`;
+    show(tile, k * (1 - seg(t, 40.4, 40.9)));
+    tn.style.left = gx(i) + 'px'; tn.style.top = (gy(i) + 318) + 'px';
+    show(tn, k * (1 - seg(t, 39.2, 39.6)));
+    show(ms, ease(seg(t, 40.4, 40.9)));
+  });
+  show($('many-side'), ease(seg(t, 39.4, 40.4)));
+  show($('many-k'), ease(seg(t, 40.4, 40.9)));
+  // the one helper hops across the tiles, then settles next to the list
+  const hop = seg(t, 37.9, 39.3) * 5, hi = Math.min(4, Math.floor(hop)), hf = hop - hi;
+  const hx = (i) => gx(i) + 420 - 70, hy = (i) => gy(i) + 300 - 70;
+  let fx = lerp(hx(hi), hx(hi + 1), inout(hf)), fy = lerp(hy(hi), hy(hi + 1), inout(hf)) - Math.sin(hf * Math.PI) * 60;
+  const settle = inout(seg(t, 39.6, 40.8));
+  fx = lerp(fx, 540, settle); fy = lerp(fy, 250, settle);
+  $('many-face').style.left = '0px'; $('many-face').style.top = '0px';
+  $('many-face').style.transform = `translate(${fx}px, ${fy}px) scale(${lerp(0.55, 1, settle)})`;
+  show($('many-face'), ease(seg(t, 37.9, 38.3)));
+  show($('many-t'), ease(seg(t, 40.8, 41.6)));
+  $('many-t').style.transform = `translateX(${lerp(30, 0, ease(seg(t, 40.8, 41.6)))}px)`;
+
+  // ---------- captions ----------
+  const c = CAPS.find((x) => t >= x[0] && t < x[1]);
+  if (c) {
+    const k = ease(seg(t, c[0], c[0] + 0.5)) * (1 - seg(t, c[1] - 0.35, c[1]));
+    $('cap-n').textContent = c[2]; $('cap-t').textContent = c[3]; show($('cap'), c[0] === 12 || c[0] === 19 || c[0] === 27 ? Math.min(1, ease(seg(t, c[0], c[0] + 0.5)) + 0) * (1 - seg(t, c[1] - 0.35, c[1])) : k);
+  } else show($('cap'), 0);
+}
+window.render = render; window.DUR = DUR;
+if (location.hash === '#play') { const t0 = performance.now(); const loop = () => { const t = ((performance.now() - t0) / 1000) % DUR; render(t); requestAnimationFrame(loop); }; loop(); }
+else render(0);
+</script>
+</body>
+</html>
