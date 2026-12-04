@@ -149,6 +149,7 @@ const S = {
   greet: { halla: 'open', city: 'open', shop: 'open' }, notesOn: true, noteOpen: null, talkTo: 'agent',
   size: 'M', cart: [{ p: 'beanie', size: 'One size' }],
   open: true, navOpen: true, draft: '', point: null, hereDraft: '', shot: null, video: false,
+  consent: { halla: 'yes', city: 'yes', shop: 'yes' }, orig: {}, why: null, diff: false,
   fx: {} // one-shot animations for the next render
 };
 
@@ -229,7 +230,7 @@ function closeThread(id) {
 }
 function reopen(id) { push([{ k: 'act', t: 'reopened ' + nameOf(id) }], { closed: S.closed.filter((x) => x !== id), sel: id, point: null }); }
 
-function talkingTo() { const c = ctx(); return c.site && S.talkTo === c.site ? c.site : 'agent'; }
+function talkingTo() { const c = ctx(); return c.site && S.talkTo === c.site && S.consent[c.site] === 'yes' ? c.site : 'agent'; }
 
 function send() {
   const text = S.draft.trim() || (S.shot ? 'what’s wrong here?' : '');
@@ -311,7 +312,7 @@ function submit() {
 // ---------- small building blocks ----------
 function pin(c, key) {
   const text = ((NOTES[c.site] || {})[c.page] || {})[key];
-  if (!S.notesOn || !text) return '';
+  if (!S.notesOn || !text || S.consent[c.site] !== 'yes') return '';
   const n = ++pn, id = c.site + ':' + c.page + ':' + key, open = S.noteOpen === id;
   return `<span style="position:relative;display:inline-flex;vertical-align:middle;margin-left:6px"><button class="pin" data-click="${on(() => set({ noteOpen: open ? null : id }))}" aria-label="Agent note ${n}" aria-expanded="${open}">${n}</button>${open ? `<span class="pop" role="note">${esc(text)}</span>` : ''}</span>`;
 }
@@ -608,7 +609,7 @@ const mapSvg = (route) => `<svg viewBox="0 0 680 360" role="img" aria-label="Map
 function karttaMap(c) {
   return `<div style="display:flex;gap:16px;flex-wrap:wrap">
     <div style="flex:1 1 260px;display:flex;flex-direction:column;gap:10px">
-      <div style="min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #CFCDC6;background:#fff;display:flex;align-items:center;gap:8px;font-size:14px;color:#5F636A"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>Restaurants near home</div>
+      <div style="min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #CFCDC6;background:#fff;display:flex;align-items:center;gap:8px;font-size:14px;color:#5F636A"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>${pon(c) ? 'Restaurants near home' : 'Search places'}</div>
       ${PLACES.map((p, i) => `<div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:#fff;border:1px solid #E2E0DA"><span style="width:26px;height:26px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;background:${i ? '#2E7D32' : '#D9480F'}">${i + 1}</span><span style="flex:1;display:flex;flex-direction:column"><span style="display:flex;align-items:center"><button data-click="${on(() => push([{ k: 'act', t: 'opened ' + p[1] + ' on the map' }]))}" style="font-weight:600;font-size:15px">${p[1]}</button>${pin(c, p[0])}</span><span style="font-size:13px;color:#5F636A">${p[2]}</span></span></div>`).join('')}
     </div>
     <div style="flex:3 1 420px;min-height:360px;border-radius:14px;overflow:hidden;border:1px solid #D8D2C4">${mapSvg(false)}</div></div>`;
@@ -625,9 +626,10 @@ function karttaRoute() {
     <div style="flex:3 1 420px;min-height:360px;border-radius:14px;overflow:hidden;border:1px solid #D8D2C4">${mapSvg(true)}</div></div>`;
 }
 
-function lunaMenu() {
+function lunaMenu(c) {
   return `<div style="padding:36px;border-radius:18px;background:#8A1C1C;color:#FBF3E6;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
-      <div><div style="font-family:Georgia,serif;font-style:italic;font-size:46px;line-height:1.05">Wood-fired<br>since 1987</div><div style="margin-top:10px;font-size:14px;letter-spacing:.12em">OPEN TODAY 11–22 · DELIVERY 30 MIN</div></div>
+      ${pon(c) ? diffBox(`<div><div style="font-family:Georgia,serif;font-style:italic;font-size:46px;line-height:1.05">Welcome back,<br>Anna</div><div style="margin-top:10px;font-size:15px">Your usual for four: 2 Margherita, 2 Diavola</div><button data-click="${on(() => navSite('luna', 'order', null, null, { pizza: ['Margherita', 'Margherita', 'Diavola', 'Diavola'] }))}" style="margin-top:16px;min-height:44px;padding:0 20px;border-radius:22px;background:#FBF3E6;color:#8A1C1C;font-size:15px;font-weight:600">Reorder · €52</button></div>`)
+        : `<div><div style="font-family:Georgia,serif;font-style:italic;font-size:46px;line-height:1.05">Wood-fired<br>since 1987</div><div style="margin-top:10px;font-size:14px;letter-spacing:.12em">OPEN TODAY 11–22 · DELIVERY 30 MIN</div></div>`}
       <svg aria-hidden="true" width="150" height="150" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#E9B872"/><circle cx="50" cy="50" r="38" fill="#C8412C"/><g fill="#FFF3D6"><circle cx="38" cy="36" r="7"/><circle cx="62" cy="42" r="6"/><circle cx="46" cy="62" r="7"/><circle cx="66" cy="64" r="5"/></g><g fill="#2F5D3A"><circle cx="52" cy="30" r="3"/><circle cx="32" cy="54" r="3"/></g></svg></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
       ${MENU.map((m) => `<div style="padding:18px;border-radius:14px;background:#fff;border:1px solid #EADFCF;display:flex;flex-direction:column;gap:6px"><span style="font-family:Georgia,serif;font-size:22px;color:#8A1C1C">${m[0]}</span><span style="font-size:14px;color:#6b4b3e">${m[2]}</span>
@@ -739,6 +741,55 @@ chrome = function (c, subTitle) {
   function on_(p) { return on(() => navSite(s, p)); }
 };
 
+// ---------- personalized landing ----------
+// Sites are built from templates. With your consent, your agent fills them with your context,
+// says so in a note, and can show what changed, why, or the original page.
+const pon = (c) => !!c.site && S.consent[c.site] === 'yes' && !S.orig[c.site];
+const PERSONAL = {
+  'halla:overview': { t: 'Tuuli Oy’s card failed three times. A reminder is already drafted.', a: 'Open the draft', go: () => goTo('r1')(), why: ['Your chat “Webhook retries”', 'Invoices on this site'] },
+  'halla:invoices': { t: 'Overdue first, the oldest at the top: the ones you asked about.', why: ['Your chat “Refund policy draft”'] },
+  'city:services': { t: 'Continue your garden sauna permit. It’s partly filled.', a: 'Continue', go: () => navSite('city', 'permit', REM_FROM.sauna.fields), why: ['Your chat “Garden sauna permit”', 'Property ID from application KA-1182'] },
+  'shop:shop': { t: 'The Trail jacket in Moss is in stock in M, the size you took last time.', a: 'See the jacket', go: () => navSite('shop', 'product'), why: ['Your Norrvik order history'] },
+  'kartta:map': { t: 'Restaurants near home first. You’ve ordered from Pizzeria Luna twice.', why: ['Your home address', 'Orders in your chats'] },
+  'luna:menu': { hero: true, why: ['Your chat “Friday pizza night”', 'Your last two Luna orders'] },
+  'aero:product': { t: 'Graphite is back in stock. It’s the colour you looked at.', a: 'Pre-order Graphite', go: () => { S.colour = 'Graphite'; navSite('aero', 'preorder'); }, why: ['You viewed Graphite last week'] },
+  'tax:card': { t: 'Your Halla invoices this year add up to about €41,000. Use it as the estimate?', a: 'Use €41,000', go: () => { setField('income', '41000'); push([{ k: 'act', t: 'used €41,000 as the estimate' }]); }, why: ['Invoices on halla.example', 'Your tax decisions'] },
+  'birch:board': { t: 'Thursday 19:00 is free again this week.', a: 'Book Thu 19:00', go: () => { S.slot = 'Thu 19:00'; navSite('birch', 'sauna'); }, why: ['Your last three sauna bookings'] }
+};
+const diffBox = (inner) => S.diff ? `<div style="position:relative;outline:2px dashed #000;outline-offset:6px;border-radius:14px">${inner}<span class="tag" style="position:absolute;top:-28px;right:0;background:#fff;color:#000;padding:2px 6px">Added by your agent</span></div>` : inner;
+function forYou(c) {
+  const p = PERSONAL[c.site + ':' + c.page];
+  if (!p || p.hero || !pon(c)) return '';
+  const col = SITES[c.site].color;
+  return diffBox(`<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 18px;border-radius:14px;background:#fff;border:1px solid ${col};color:#1b1b1b">
+    <span style="font-size:11px;font-weight:700;letter-spacing:.14em;color:${col};flex:none">FOR YOU</span>
+    <span style="flex:1 1 240px;font-size:15px;line-height:1.4">${esc(p.t)}</span>
+    ${p.a ? `<button data-click="${on(p.go)}" style="min-height:40px;padding:0 16px;border-radius:10px;background:${col};color:#fff;font-size:14px;font-weight:600">${p.a}</button>` : ''}</div>`);
+}
+function personalNote(c) {
+  const st = S.consent[c.site], s = SITES[c.site], p = PERSONAL[c.site + ':' + c.page];
+  const btn = (label, fn, pressed) => `<button data-click="${on(fn)}" ${pressed !== undefined ? `aria-pressed="${pressed}"` : ''} style="min-height:32px;padding:0 12px;border-radius:16px;font-size:12px;${pressed ? 'background:#000;color:#fff' : 'border:1px solid #000'}">${label}</button>`;
+  const wrap = (inner) => `<div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px 10px 16px;border:1px solid #000;border-radius:14px;background:#fff;color:#000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif">${inner}</div>`;
+  if (st === 'no') return wrap(`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px"><span style="flex:1">AI help is off on ${s.name}. You’re seeing the original page.</span>${btn('Turn on', () => set({ consent: Object.assign({}, S.consent, { [c.site]: 'yes' }), fx: { greet: true } }))}</div>`);
+  if (st !== 'yes') return '';
+  if (S.orig[c.site]) return wrap(`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px"><span style="flex:1">Original page, as ${s.name} built it.</span>${btn('Personalize again', () => set({ orig: Object.assign({}, S.orig, { [c.site]: false }) }))}</div>`);
+  const whyOpen = S.why === c.site + ':' + c.page;
+  return wrap(`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px">
+      <span aria-hidden="true" style="font-size:15px">✦</span><strong>Personalized for you</strong><span style="color:#555;flex:1 1 200px">Built from ${s.name}’s templates with your context.</span>
+      ${p ? btn('What changed', () => set({ diff: !S.diff }), S.diff) + btn('Why', () => set({ why: whyOpen ? null : c.site + ':' + c.page }), whyOpen) : ''}
+      ${btn('Show original', () => set({ orig: Object.assign({}, S.orig, { [c.site]: true }), diff: false, why: null }))}</div>
+    ${whyOpen && p ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px"><span style="color:#555">Used:</span>${p.why.map((w) => `<span style="padding:4px 10px;border-radius:12px;background:#F0F0F0">${esc(w)}</span>`).join('')}<span style="color:#555">Nothing leaves your agent without asking.</span></div>` : ''}`);
+}
+function consentBanner(c) {
+  if (S.consent[c.site]) return '';
+  const s = SITES[c.site];
+  const answer = (v) => () => { S.fx.greet = v === 'yes'; push([{ k: 'act', t: (v === 'yes' ? 'accepted AI on ' : 'said no thanks to AI on ') + s.name }].concat(v === 'yes' ? [{ k: 'agent', t: 'This page is now personalized. “What changed” shows how.' }] : []), { consent: Object.assign({}, S.consent, { [c.site]: v }) }); };
+  return `<div role="dialog" aria-label="AI on ${s.name}" style="position:absolute;left:16px;right:16px;bottom:16px;z-index:5;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:16px 18px;background:#fff;color:#111;border:1px solid #111;border-radius:16px;box-shadow:6px 6px 0 rgba(0,0,0,.12);font-family:'Helvetica Neue',Helvetica,Arial,sans-serif">
+    ${av('#111', 40)}<div style="flex:1 1 240px"><div style="font-size:16px;font-weight:600">This site uses AI to help you.</div><div style="font-size:13px;color:#555;margin-top:2px">${s.name} works the same without it. With it, your agent personalizes the page from its templates.</div></div>
+    <button data-click="${on(answer('no'))}" style="min-height:44px;padding:0 14px;font-size:14px;color:#555">No thanks</button>
+    <button data-click="${on(answer('yes'))}" style="min-height:44px;padding:0 20px;border-radius:12px;background:#111;color:#fff;font-size:14px;font-weight:600">Accept</button></div>`;
+}
+
 // A site's own helper: opens with each page, can be shrunk to its avatar.
 function greeter(c) {
   const s = SITES[c.site], tip = TIPS[c.site][c.page] || { t: 'Need a hand with this page?' };
@@ -788,14 +839,15 @@ function stage(c) {
   const s = SITES[c.site];
   const left = s.kind + ' · ' + s.name + (c.kind === 'kept' ? ' · kept page' : c.kind === 'rem' ? ' · opened by a reminder' : '');
   const right = c.kind === 'rem' ? 'Your agent filled in what it knew · you finish it' : FORMS[c.site].includes(c.page) ? 'Written pages don’t join · they stay as their own thread' : '';
-  const greetOpen = S.greet[c.site] !== 'min';
+  const ok = S.consent[c.site] === 'yes', greetOpen = ok && S.greet[c.site] !== 'min', banner = !S.consent[c.site];
   return `<section style="flex:1;padding:28px 40px 180px;display:flex;flex-direction:column;gap:12px">
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><span class="tag">${left}</span>
       <span style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="tag" style="color:#000">${right}</span>
       <button data-click="${on(() => set({ notesOn: !S.notesOn, noteOpen: null }))}" aria-pressed="${S.notesOn}" class="tag" style="display:flex;align-items:center;gap:6px;color:#000"><span class="pin" style="width:14px;height:14px;line-height:14px;font-size:8px;${S.notesOn ? '' : 'background:#bbb'}">1</span>Agent notes ${S.notesOn ? 'on' : 'off'}</button></span></div>
+    ${personalNote(c)}
     <div class="${c.site}" style="position:relative;border:1px solid #000;border-radius:20px;overflow:hidden">${chrome(c)}
-      <div style="padding:32px 32px ${greetOpen ? 220 : 84}px;display:flex;flex-direction:column;gap:24px">${PAGES[c.site][c.page](c)}</div>
-      ${greeter(c)}</div></section>`;
+      <div style="padding:32px 32px ${greetOpen || banner ? 220 : 84}px;display:flex;flex-direction:column;gap:24px">${forYou(c)}${PAGES[c.site][c.page](c)}</div>
+      ${ok ? greeter(c) : ''}${consentBanner(c)}</div></section>`;
 }
 
 // ---------- the bubble: your agent plus the current site's helper ----------
@@ -803,7 +855,7 @@ function bubble(c) {
   if (!S.open) return `<button data-click="${on(() => set({ open: true }))}" aria-label="Open assistants" style="position:absolute;right:24px;bottom:24px;border-radius:50%;box-shadow:4px 4px 0 #000;border:1px solid #000;background:#fff;width:56px;height:56px;display:flex;align-items:center;justify-content:center">${av('#000', 30)}</button>`;
   const talk = talkingTo();
   const chip = (who, name, color) => `<button data-click="${on(() => set({ talkTo: who }))}" aria-pressed="${talk === who}" style="display:flex;align-items:center;gap:6px;min-height:28px;padding:0 10px 0 3px;border-radius:14px;font-size:12px;border:1px solid ${talk === who ? '#000' : 'transparent'};${talk === who ? 'font-weight:600' : 'color:#555'}">${av(color, 22)}${name}</button>`;
-  const chips = chip('agent', 'Your agent', '#000') + (c.site ? chip(c.site, SITES[c.site].helper, SITES[c.site].color) : '');
+  const chips = chip('agent', 'Your agent', '#000') + (c.site && S.consent[c.site] === 'yes' ? chip(c.site, SITES[c.site].helper, SITES[c.site].color) : '');
   const last = S.logOpen ? S.log.slice() : S.log.slice(-3), fades = ['.18', '.45', '1'];
   const lines = last.map((e, i) => {
     const look = e.k === 'act' ? 'font-size:12px' : e.k === 'you' ? 'font-size:14px' : 'font-size:14px;font-style:italic';
